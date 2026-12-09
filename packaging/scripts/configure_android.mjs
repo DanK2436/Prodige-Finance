@@ -66,14 +66,13 @@ if (fs.existsSync(gradleKts)) {
   kts = kts.replace(/minSdkVersion\s+flutter\.minSdkVersion/, 'minSdk = 23');
 
   if (hasKeystore && !kts.includes('key.properties')) {
-    kts = `import java.util.Properties\nimport java.io.FileInputStream\n\n` + kts;
     kts = kts.replace(
       'android {',
-      `val keystoreProperties = Properties().apply {\n    val f = rootProject.file("key.properties")\n    if (f.exists()) load(FileInputStream(f))\n}\n\nandroid {`,
+      `val keystoreProperties = java.util.Properties().apply {\n    val f = rootProject.file("key.properties")\n    if (f.exists()) load(java.io.FileInputStream(f))\n}\n\nandroid {`,
     );
     kts = kts.replace(
       'buildTypes {',
-      `signingConfigs {\n        create("release") {\n            keyAlias = keystoreProperties.getProperty("keyAlias")\n            keyPassword = keystoreProperties.getProperty("keyPassword")\n            storeFile = file(keystoreProperties.getProperty("storeFile"))\n            storePassword = keystoreProperties.getProperty("storePassword")\n        }\n    }\n\n    buildTypes {`,
+      `signingConfigs {\n        create("release") {\n            keyAlias = keystoreProperties.getProperty("keyAlias")\n            keyPassword = keystoreProperties.getProperty("keyPassword")\n            val sf = keystoreProperties.getProperty("storeFile")\n            if (sf != null) storeFile = file(sf)\n            storePassword = keystoreProperties.getProperty("storePassword")\n        }\n    }\n\n    buildTypes {`,
     );
     kts = kts.replace(
       'signingConfig = signingConfigs.getByName("debug")',
