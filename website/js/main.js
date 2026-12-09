@@ -168,7 +168,10 @@ if (downloadsGrid) {
         const btn = document.createElement('a');
         btn.className = art?.available ? 'btn btn-primary' : 'btn btn-outline';
         btn.textContent = art?.available ? `Télécharger (${art.fileName})` : 'Disponible après publication de la version';
-        btn.href = art?.available ? art.downloadUrl : '#pipeline-ci';
+        const resolvedUrl = art?.downloadUrl
+          ? String(art.downloadUrl).replace(/^\/downloads\//, 'downloads/')
+          : '#pipeline-ci';
+        btn.href = art?.available ? resolvedUrl : '#pipeline-ci';
 
         card.append(badge, title, preview, p, req, hashEl, btn);
         downloadsGrid.appendChild(card);

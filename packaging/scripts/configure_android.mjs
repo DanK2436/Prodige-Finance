@@ -62,6 +62,7 @@ const hasKeystore = fs.existsSync(keyPropsPath);
 if (fs.existsSync(gradleKts)) {
   let kts = fs.readFileSync(gradleKts, 'utf8');
   kts = kts.replace(/applicationId\s*=\s*"[^"]+"/, `applicationId = "${appId}"`);
+  kts = kts.replace(/compileSdk\s*=\s*flutter\.compileSdkVersion/, 'compileSdk = 36');
   kts = kts.replace(/minSdk\s*=\s*flutter\.minSdkVersion/, 'minSdk = 23');
   kts = kts.replace(/minSdkVersion\s+flutter\.minSdkVersion/, 'minSdk = 23');
 
@@ -79,6 +80,7 @@ if (fs.existsSync(gradleKts)) {
 } else if (fs.existsSync(gradleGroovy)) {
   let gr = fs.readFileSync(gradleGroovy, 'utf8');
   gr = gr.replace(/applicationId\s+"[^"]+"/, `applicationId "${appId}"`);
+  gr = gr.replace(/compileSdk\s+flutter\.compileSdkVersion/, 'compileSdk 36');
   gr = gr.replace(/minSdk\s+flutter\.minSdkVersion/, 'minSdk 23');
   gr = gr.replace(/minSdkVersion\s+flutter\.minSdkVersion/, 'minSdkVersion 23');
 
@@ -91,6 +93,19 @@ if (fs.existsSync(gradleKts)) {
     gr = gr.replace('signingConfig signingConfigs.debug', 'signingConfig signingConfigs.release');
   }
   fs.writeFileSync(gradleGroovy, gr, 'utf8');
+}
+
+// 4. Forcer compileSdk = 36 sur tous les plugins Android (ex. :file_picker vs flutter_plugin_android_lifecycle)
+const rootGradleKts = path.join(appDir, 'android', 'build.gradle.kts');
+if (fs.existsSync(rootGradleKts)) {
+  let rootKts = fs.readFileSync(rootGradleKts, 'utf8');
+  if (!rootKts.includes('com.android.build.gradle.LibraryExtension')) {
+    rootKts = rootKts.replace(
+      'subprojects {',
+      `subprojects {\n    plugins.withId("com.android.library") {\n        extensions.configure<com.android.build.gradle.LibraryExtension> {\n            compileSdk = 36\n        }\n    }`,
+    );
+    fs.writeFileSync(rootGradleKts, rootKts, 'utf8');
+  }
 }
 
 console.log(`Android branding & Gradle configured for ${appLabel} (${appId}), keystore=${hasKeystore}`);
