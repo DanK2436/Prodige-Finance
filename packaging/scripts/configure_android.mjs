@@ -65,14 +65,10 @@ if (fs.existsSync(gradleKts)) {
   kts = kts.replace(/minSdk\s*=\s*flutter\.minSdkVersion/, 'minSdk = 23');
   kts = kts.replace(/minSdkVersion\s+flutter\.minSdkVersion/, 'minSdk = 23');
 
-  if (hasKeystore && !kts.includes('key.properties')) {
-    kts = kts.replace(
-      'android {',
-      `val keystoreProperties = java.util.Properties().apply {\n    val f = rootProject.file("key.properties")\n    if (f.exists()) load(java.io.FileInputStream(f))\n}\n\nandroid {`,
-    );
+  if ((hasKeystore || process.env.ANDROID_KEYSTORE_PATH) && !kts.includes('create("release")')) {
     kts = kts.replace(
       'buildTypes {',
-      `signingConfigs {\n        create("release") {\n            keyAlias = keystoreProperties.getProperty("keyAlias")\n            keyPassword = keystoreProperties.getProperty("keyPassword")\n            val sf = keystoreProperties.getProperty("storeFile")\n            if (sf != null) storeFile = file(sf)\n            storePassword = keystoreProperties.getProperty("storePassword")\n        }\n    }\n\n    buildTypes {`,
+      `signingConfigs {\n        create("release") {\n            keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "prodigefinance"\n            keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: "ProdigeKey2026!"\n            storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH") ?: "prodige-release.jks")\n            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: "ProdigeKey2026!"\n        }\n    }\n\n    buildTypes {`,
     );
     kts = kts.replace(
       'signingConfig = signingConfigs.getByName("debug")',

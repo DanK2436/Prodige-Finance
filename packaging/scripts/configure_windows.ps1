@@ -32,4 +32,13 @@ if (Test-Path $rcFile) {
   Set-Content -Path $rcFile -Value $rc -Encoding UTF8
 }
 
+$cmakeFile = Join-Path $AppDir 'windows\CMakeLists.txt'
+if (Test-Path $cmakeFile) {
+  $cm = Get-Content $cmakeFile -Raw -Encoding UTF8
+  if ($cm -notmatch '_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS') {
+    $cm = $cm -replace '(project\([^)]+\))', "`$1`nadd_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)"
+    Set-Content -Path $cmakeFile -Value $cm -Encoding UTF8
+  }
+}
+
 Write-Output "Windows branding applied in $AppDir ($AppTitle)"

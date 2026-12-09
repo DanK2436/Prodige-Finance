@@ -81,6 +81,7 @@ jobs:
           SUPA_URL: ${{ secrets.SUPABASE_URL }}
           SUPA_ANON: ${{ secrets.SUPABASE_ANON_KEY }}
           API_URL: ${{ secrets.API_BASE_URL }}
+          CL: /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
         run: |
           $root = Get-Location
           New-Item -ItemType Directory -Force -Path dist/client/windows, dist/admin/windows | Out-Null
@@ -182,8 +183,14 @@ jobs:
           storePassword=$KS_PASS
           keyPassword=$K_PASS
           keyAlias=$K_ALIAS
-          storeFile=../../packaging/keystore/prodige-release.jks
+          storeFile=$PWD/packaging/keystore/prodige-release.jks
           EOF
+          {
+            echo "ANDROID_KEYSTORE_PATH=$PWD/packaging/keystore/prodige-release.jks"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KS_PASS"
+            echo "ANDROID_KEY_ALIAS=$K_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$K_PASS"
+          } >> "$GITHUB_ENV"
 
       - name: Build Client Android APK & Admin Android APK
         env:
