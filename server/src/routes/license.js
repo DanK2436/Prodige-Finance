@@ -1,0 +1,64 @@
+import { Router } from 'express';
+import { signLicenseToken } from '../services/licenseService.js';
+import { requireUserAuth } from '../middleware/security.js';
+
+export function createLicenseRouter(store) {
+  const router = Router();
+
+  router.get('/plans', async (_req, res, next) => {
+    try {
+      const plans = await store.listPlans();
+      res.json({ plans });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  router.get('/status', requireUserAuth(store), async (req, res, next) => {
+    try {
+      const deviceId = String(req.query.deviceId || 'default-device');
+      const platform = String(req.query.platform || 'unknown');
+      const profile = await store.getProfile(req.user.id);
+
+      if (profile && profile.status === 'suspended') {
+        return res.status(403).json({ error: 'Compte suspendu', status: 'suspended' });
+      }
+
+      const license = await store.getLatestLicenseForUser(req.user.id);
+      if (!license) {
+        return res.status(404).json({ error: 'Aucune licence trouvée' });
+      }
+
+      const plan = await store.getPlan(license.plan_id);
+      const maxDevices = plan?.max_devices || 1;
+
+      const deviceCheck = await store.registerOrCheckDevice({
+        userId: req.user.id,
+        licenseId: license.id,
+        deviceFingerprint: deviceId,
+        platform,
+        maxDevices,
+      });
+
+      if (!deviceCheck.allowed) {
+        return res.status(403).json({
+          error: 'Nombre maximal d\'appareils atteint pour cette licence',
+          code: deviceCheck.reason,
+          maxDevices,
+        });
+      }
+
+      const token = signLicenseToken({ license, plan, deviceId });
+      return res.json({
+        license,
+        plan,
+        token,
+        serverTime: new Date().toISOString(),
+      });
+    } catch (e) {
+      return next(e);
+    }
+  });
+
+  return router;
+}

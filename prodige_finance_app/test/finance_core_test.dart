@@ -1,0 +1,224 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:prodige_finance_app/core/security/license_verifier.dart';
+import 'package:prodige_finance_app/core/security/pin_service.dart';
+import 'package:prodige_finance_app/core/theme/app_theme.dart';
+import 'package:prodige_finance_app/core/utils/money.dart';
+import 'package:prodige_finance_app/core/widgets/brand_widgets.dart';
+import 'package:prodige_finance_app/data/local/app_database.dart';
+import 'package:prodige_finance_app/data/repositories/finance_repository.dart';
+import 'package:prodige_finance_app/domain/models/entities.dart';
+
+void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('fr_FR');
+  });
+
+  group('Money formatter & minor units', () {
+    test('formats CDF with no decimals and FC symbol', () {
+      expect(Money.format(2500000, 'CDF'), '2\u202F500\u202F000\u00A0FC');
+      expect(Money.toMinor(12500, 'CDF'), 12500);
+      expect(Money.fromMinor(12500, 'CDF'), 12500);
+    });
+
+    test('converts USD minor cents correctly', () {
+      expect(Money.toMinor(12.50, 'USD'), 1250);
+      expect(Money.fromMinor(1250, 'USD'), 12.5);
+    });
+  });
+
+  group('PinService & Lockout', () {
+    test('hashes and verifies PIN with PBKDF2-HMAC-SHA256', () {
+      final hash = PinService.hashPin('2580', iterations: 10000);
+      expect(hash.startsWith('pbkdf2_sha256\$10000\$'), isTrue);
+      expect(PinService.verifyPin('2580', hash), isTrue);
+      expect(PinService.verifyPin('1111', hash), isFalse);
+    });
+
+    test('locks out for 30s after 5 failures and 60s after 10', () {
+      final t0 = DateTime.utc(2026, 12, 9, 8, 0, 0);
+      var state = const PinLockoutState();
+      for (var i = 0; i < 5; i++) {
+        state = state.registerFailure(t0);
+      }
+      expect(state.isLocked(t0.add(const Duration(seconds: 10))), isTrue);
+      expect(state.remainingLock(t0).inSeconds, 30);
+
+      for (var i = 0; i < 5; i++) {
+        state = state.registerFailure(t0);
+      }
+      expect(state.remainingLock(t0).inSeconds, 60);
+    });
+  });
+
+  group('LicenseEvaluator', () {
+    test('detects grace period, expiration and clock rollback', () {
+      final now = DateTime.utc(2026, 12, 9);
+      final grace = LicenseEvaluator.evaluate(
+        planId: 'monthly',
+        planName: 'Mensuel',
+        rawStatus: 'active',
+        expiresAt: now.subtract(const Duration(days: 2)),
+        maxDevices: 2,
+        lastVerifiedAt: now.subtract(const Duration(days: 1)),
+        lastKnownUtc: now.subtract(const Duration(hours: 1)),
+        now: now,
+      );
+      expect(grace.status, LicenseStatus.grace);
+      expect(grace.canReadAndExport, isTrue);
+      expect(grace.canWrite, isFalse);
+
+      final tampered = LicenseEvaluator.evaluate(
+        planId: 'monthly',
+        planName: 'Mensuel',
+        rawStatus: 'active',
+        expiresAt: now.add(const Duration(days: 20)),
+        maxDevices: 2,
+        lastVerifiedAt: now,
+        lastKnownUtc: now.add(const Duration(hours: 2)),
+        now: now,
+      );
+      expect(tampered.status, LicenseStatus.clockTampered);
+      expect(tampered.needsRenewal, isTrue);
+    });
+  });
+
+  group('FinanceRepository atomic workflows', () {
+    late AppDatabase db;
+    late FinanceRepository repo;
+
+    setUp(() {
+      db = AppDatabase.openInMemory();
+      db.seedDefaultData(
+        companyName: 'Test SARL',
+        currency: 'CDF',
+        includeDemoData: false,
+      );
+      repo = FinanceRepository(db);
+    });
+
+    tearDown(() => db.close());
+
+    test('validating an invoice decrements stock, records payment and updates dashboard', () {
+      final product = repo.saveProduct(
+        const Product(
+          id: '',
+          name: 'Clé USB 64Go',
+          purchasePriceMinor: 10000,
+          salePriceMinor: 25000,
+          stockQty: 10,
+          avgCostMinor: 10000,
+        ),
+      );
+      final customer = repo.saveCustomer(const Customer(id: '', name: 'Client Alpha'));
+      final cash = repo.listAccounts().first;
+
+      final inv = repo.createInvoice(
+        docType: 'invoice',
+        customerId: customer.id,
+        issueDate: DateTime.now(),
+        dueDate: DateTime.now().add(const Duration(days: 7)),
+        currency: 'CDF',
+        validateNow: true,
+        lines: [
+          InvoiceLine(
+            id: '',
+            productId: product.id,
+            description: product.name,
+            quantity: 3,
+            unitPriceMinor: 25000,
+          ),
+        ],
+      );
+
+      expect(inv.totalMinor, 75000);
+      expect(inv.status, 'sent');
+
+      // Stock décrémenté de 10 -> 7
+      final updatedProduct = repo.listProducts().firstWhere((p) => p.id == product.id);
+      expect(updatedProduct.stockQty, 7);
+
+      // Paiement partiel puis complet
+      repo.recordInvoicePayment(
+        invoiceId: inv.id,
+        accountId: cash.id,
+        amountMinor: 25000,
+        method: 'Espèces',
+      );
+      expect(repo.getInvoiceById(inv.id)!.status, 'partial');
+
+      repo.recordInvoicePayment(
+        invoiceId: inv.id,
+        accountId: cash.id,
+        amountMinor: 50000,
+        method: 'Espèces',
+      );
+      expect(repo.getInvoiceById(inv.id)!.status, 'paid');
+
+      // Dépense & Dashboard
+      repo.createExpense(date: DateTime.now(), amountMinor: 15000, note: 'Transport');
+      final dash = repo.getDashboardSummary(
+        from: DateTime(2020, 1, 1),
+        to: DateTime.now().add(const Duration(days: 1)),
+      );
+      expect(dash.revenueMinor, 75000);
+      expect(dash.expensesMinor, 15000);
+      expect(dash.netProfitMinor, 60000);
+    });
+
+    test('receiving purchase updates stock and weighted average cost (CMP)', () {
+      final p = repo.saveProduct(
+        const Product(
+          id: '',
+          name: 'Cartouche Encre',
+          purchasePriceMinor: 10000,
+          salePriceMinor: 18000,
+          stockQty: 10,
+          avgCostMinor: 10000,
+        ),
+      );
+      repo.createAndReceivePurchase(
+        date: DateTime.now(),
+        lines: [
+          PurchaseLine(
+            id: 'l1',
+            productId: p.id,
+            description: p.name,
+            quantity: 10,
+            unitCostMinor: 20000,
+          ),
+        ],
+      );
+      final updated = repo.listProducts().firstWhere((item) => item.id == p.id);
+      expect(updated.stockQty, 20);
+      expect(updated.avgCostMinor, 15000);
+    });
+  });
+
+  testWidgets('KpiCard and BrandFooter render Prodige Finance branding', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: const Scaffold(
+          body: Column(
+            children: [
+              KpiCard(
+                label: 'Chiffre d’affaires',
+                valueMinor: 2500000,
+                currency: 'CDF',
+                variant: KpiVariant.green,
+                trend: 'up',
+              ),
+              BrandFooter(text: 'Votre partenaire pour une gestion financière intelligente'),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Chiffre d’affaires'), findsOneWidget);
+    expect(find.textContaining('2\u202F500\u202F000'), findsOneWidget);
+    expect(find.text('Votre partenaire pour une gestion financière intelligente'), findsOneWidget);
+  });
+}

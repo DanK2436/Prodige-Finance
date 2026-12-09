@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact — Prodige Finance</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="diag-bg" aria-hidden="true"></div>
+  <div class="wave-motif" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container nav-row">
+      <a href="index.html" class="brand-lockup">
+        <svg width="40" height="40" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+          <path d="M36 92V28h34c18 0 30 10.5 30 25.5S88 79 70 79H52v13H36Z" fill="#042C24"/>
+          <path d="M52 64h16c9.5 0 15.5-4.5 15.5-10.5S77.5 43 68 43H52v21Z" fill="#FFFFFF"/>
+          <rect x="20" y="72" width="12" height="20" rx="3" fill="#5CB84C"/>
+          <rect x="36" y="58" width="12" height="34" rx="3" fill="#08852E"/>
+          <rect x="52" y="44" width="12" height="48" rx="3" fill="#046820"/>
+        </svg>
+        <span class="brand-divider"></span>
+        <span class="brand-words"><strong>PRODIGE</strong><span>FINANCE</span></span>
+      </a>
+      <nav class="main-nav">
+        <a href="index.html">Accueil</a>
+        <a href="fonctionnalites.html">Fonctionnalités</a>
+        <a href="tarifs.html">Tarifs</a>
+        <a href="telechargements.html">Téléchargements</a>
+        <a href="apropos.html">À propos</a>
+        <a href="contact.html" class="active">Contact</a>
+      </nav>
+      <div class="nav-actions">
+        <a href="telechargements.html" class="btn btn-outline">Télécharger →</a>
+        <button id="mobileMenuBtn" class="mobile-toggle" type="button">Menu ▾</button>
+      </div>
+    </div>
+    <div id="mobileNavDrawer" class="mobile-drawer">
+      <a href="index.html">Accueil</a>
+      <a href="fonctionnalites.html">Fonctionnalités</a>
+      <a href="tarifs.html">Tarifs</a>
+      <a href="telechargements.html">Téléchargements</a>
+      <a href="apropos.html">À propos</a>
+      <a href="contact.html">Contact</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-banner">
+      <div class="container">
+        <div class="pill-badge">Support &amp; Accompagnement</div>
+        <h1>Parlons de votre projet et de vos besoins métier</h1>
+        <p>Vous souhaitez équiper plusieurs points de vente, acquérir la licence Logiciel Complet ou obtenir une démonstration personnalisée ? Écrivez-nous ci-dessous.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container grid-2">
+        <div class="card">
+          <h3>Envoyer une demande directe</h3>
+          <form id="contactForm" class="form-grid" style="margin-top:14px">
+            <div>
+              <label for="contactName">Nom complet ou entreprise</label>
+              <input id="contactName" type="text" required placeholder="Éts. Mwamba & Fils" />
+            </div>
+            <div>
+              <label for="contactEmail">Adresse e-mail</label>
+              <input id="contactEmail" type="email" required placeholder="contact@entreprise.cd" />
+            </div>
+            <div>
+              <label for="contactPhone">Téléphone (optionnel)</label>
+              <input id="contactPhone" type="tel" placeholder="+243 812 345 678" />
+            </div>
+            <div>
+              <label for="contactSubject">Objet de la demande</label>
+              <select id="contactSubject">
+                <option value="Abonnement & Licence">Abonnement &amp; Licence</option>
+                <option value="Logiciel Complet">Acquisition du Logiciel Complet (5 appareils)</option>
+                <option value="Déploiement Multi-boutiques">Déploiement Multi-boutiques</option>
+                <option value="Support Technique">Support Technique</option>
+              </select>
+            </div>
+            <div>
+              <label for="contactMessage">Détails de votre demande</label>
+              <textarea id="contactMessage" rows="5" required placeholder="Indiquez le nombre de postes Windows / Android et votre secteur d'activité..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Envoyer la demande →</button>
+            <p id="contactStatus" class="muted" style="margin:0"></p>
+          </form>
+        </div>
+
+        <div class="form-grid" style="align-content:start">
+          <div class="card">
+            <h3>Engagements de réponse (SLA)</h3>
+            <ul class="check-list">
+              <li><strong>Demande commerciale / Licence :</strong> réponse sous 2 heures ouvrées.</li>
+              <li><strong>Incident de paiement MaishaPay :</strong> vérification prioritaire sous 30 minutes.</li>
+              <li><strong>Support technique &amp; sauvegarde :</strong> du lundi au samedi, 08h00 – 18h00.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Paiements &amp; Confirmations automatiques</h3>
+            <p class="muted">Les paiements par Airtel Money, Orange Money, M-Pesa (USSD <strong>Prodige Finance</strong>), Visa et MasterCard sont validés automatiquement avec envoi d'un reçu officiel par e-mail.</p>
+            <a href="tarifs.html" class="btn btn-outline btn-sm">Consulter les tarifs</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="brand-footer">
+    <div class="container footer-row">
+      <div class="footer-sig">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="8" width="4" height="12" rx="1"/><rect x="17" y="4" width="4" height="16" rx="1"/>
+        </svg>
+        <p>Votre partenaire pour une gestion financière intelligente</p>
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Accueil</a>
+        <a href="fonctionnalites.html">Fonctionnalités</a>
+        <a href="tarifs.html">Tarifs</a>
+        <a href="telechargements.html">Téléchargements</a>
+        <a href="apropos.html">À propos</a>
+        <a href="contact.html">Contact</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

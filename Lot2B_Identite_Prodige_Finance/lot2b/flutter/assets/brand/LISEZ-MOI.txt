@@ -1,0 +1,5 @@
+Placez ici les fichiers du logo (fond transparent, idéalement l'original vectoriel exporté en PNG) :
+- logo_icon.png      : icône seule (barres + "P"), carré, 512x512 px
+- logo_horizontal.png: icône + texte "PRODIGE FINANCE" (version claire, texte vert/noir)
+- logo_horizontal_blanc.png : version pour fonds sombres (texte blanc)
+Tant que logo_icon.png est absent, l'application affiche un logo de repli.

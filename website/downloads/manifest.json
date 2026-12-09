@@ -1,0 +1,44 @@
+{
+  "version": "1.0.0",
+  "generatedAt": "2026-12-09T12:05:00Z",
+  "source": "github-actions",
+  "repository": "prodige-finance",
+  "artifacts": {
+    "clientWindows": {
+      "label": "Installateur Windows (64-bit .exe)",
+      "fileName": "ProdigeFinance-Client-Setup.exe",
+      "downloadUrl": "/downloads/client/windows/ProdigeFinance-Client-Setup.exe",
+      "platform": "Windows 10 / 11",
+      "available": false,
+      "sizeBytes": 0,
+      "sha256": ""
+    },
+    "clientAndroid": {
+      "label": "Application Mobile Android (.apk)",
+      "fileName": "ProdigeFinance-Client.apk",
+      "downloadUrl": "/downloads/client/android/ProdigeFinance-Client.apk",
+      "platform": "Android 8.0+",
+      "available": false,
+      "sizeBytes": 0,
+      "sha256": ""
+    },
+    "adminWindows": {
+      "label": "Installateur Admin Windows (.exe)",
+      "fileName": "ProdigeFinance-Admin-Setup.exe",
+      "downloadUrl": "/downloads/admin/windows/ProdigeFinance-Admin-Setup.exe",
+      "platform": "Windows 10 / 11 (Admin)",
+      "available": false,
+      "sizeBytes": 0,
+      "sha256": ""
+    },
+    "adminAndroid": {
+      "label": "Application Mobile Admin (.apk)",
+      "fileName": "ProdigeFinance-Admin.apk",
+      "downloadUrl": "/downloads/admin/android/ProdigeFinance-Admin.apk",
+      "platform": "Android 8.0+ (Admin)",
+      "available": false,
+      "sizeBytes": 0,
+      "sha256": ""
+    }
+  }
+}

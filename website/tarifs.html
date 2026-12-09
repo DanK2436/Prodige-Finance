@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tarifs &amp; Abonnements — Prodige Finance</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="diag-bg" aria-hidden="true"></div>
+  <div class="wave-motif" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container nav-row">
+      <a href="index.html" class="brand-lockup">
+        <svg width="40" height="40" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+          <path d="M36 92V28h34c18 0 30 10.5 30 25.5S88 79 70 79H52v13H36Z" fill="#042C24"/>
+          <path d="M52 64h16c9.5 0 15.5-4.5 15.5-10.5S77.5 43 68 43H52v21Z" fill="#FFFFFF"/>
+          <rect x="20" y="72" width="12" height="20" rx="3" fill="#5CB84C"/>
+          <rect x="36" y="58" width="12" height="34" rx="3" fill="#08852E"/>
+          <rect x="52" y="44" width="12" height="48" rx="3" fill="#046820"/>
+        </svg>
+        <span class="brand-divider"></span>
+        <span class="brand-words"><strong>PRODIGE</strong><span>FINANCE</span></span>
+      </a>
+      <nav class="main-nav">
+        <a href="index.html">Accueil</a>
+        <a href="fonctionnalites.html">Fonctionnalités</a>
+        <a href="tarifs.html" class="active">Tarifs</a>
+        <a href="telechargements.html">Téléchargements</a>
+        <a href="apropos.html">À propos</a>
+        <a href="contact.html">Contact</a>
+      </nav>
+      <div class="nav-actions">
+        <a href="telechargements.html" class="btn btn-outline">Télécharger →</a>
+        <button id="mobileMenuBtn" class="mobile-toggle" type="button">Menu ▾</button>
+      </div>
+    </div>
+    <div id="mobileNavDrawer" class="mobile-drawer">
+      <a href="index.html">Accueil</a>
+      <a href="fonctionnalites.html">Fonctionnalités</a>
+      <a href="tarifs.html">Tarifs</a>
+      <a href="telechargements.html">Téléchargements</a>
+      <a href="apropos.html">À propos</a>
+      <a href="contact.html">Contact</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-banner">
+      <div class="container">
+        <div class="pill-badge">Tarification claire et sans surprise</div>
+        <h1>Abonnez-vous au mois, à l'année ou acquérez le logiciel complet</h1>
+        <p>Payez par Mobile Money (demande USSD affichant <strong>Prodige Finance</strong>) ou par carte bancaire 3D Secure. Votre reçu officiel et votre confirmation d'activation sont envoyés automatiquement par e-mail.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="country-currency-bar">
+          <div>
+            <label for="pageCountrySelect">Votre pays</label>
+            <select id="pageCountrySelect">
+              <option value="CD">RD Congo (RDC)</option>
+            </select>
+          </div>
+          <div>
+            <label for="pageCurrencySelect">Devise locale de paiement</label>
+            <select id="pageCurrencySelect">
+              <option value="CDF">CDF (FC)</option>
+            </select>
+          </div>
+          <div id="countryChannelNotice" class="notice-box">
+            Mobile Money (Airtel, Orange, M-Pesa) et Cartes Visa/MasterCard disponibles.
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <article class="price-card">
+            <h3>Essai gratuit</h3>
+            <div class="price" data-plan-price="trial_14d">0 FC <span>/ 14 jours</span></div>
+            <p class="muted">Testez l'ensemble des modules métier sans carte bancaire.</p>
+            <ul>
+              <li>1 appareil (Windows ou Android)</li>
+              <li>Factures PDF, stocks &amp; dépenses illimités</li>
+              <li>Mode 100 % hors-ligne</li>
+            </ul>
+            <a href="telechargements.html" class="btn btn-outline">Télécharger et essayer</a>
+          </article>
+
+          <article class="price-card">
+            <h3>Abonnement Mensuel</h3>
+            <div class="price" data-plan-price="monthly">35 000 FC <span>/ 30 jours</span></div>
+            <p class="muted">Idéal pour démarrer avec caisse Windows + mobile.</p>
+            <ul>
+              <li>2 appareils simultanés</li>
+              <li>Sauvegarde cloud chiffrée</li>
+              <li>Reçu automatique par e-mail</li>
+            </ul>
+            <a href="#" class="btn btn-outline" data-buy-plan="monthly" data-plan-label="Abonnement Mensuel">Souscrire →</a>
+          </article>
+
+          <article class="price-card featured">
+            <div class="pill-badge">Recommandé · 2 mois offerts</div>
+            <h3>Abonnement Annuel</h3>
+            <div class="price" data-plan-price="annual">350 000 FC <span>/ 365 jours</span></div>
+            <p class="muted">La formule la plus avantageuse pour vos équipes.</p>
+            <ul>
+              <li>3 appareils Windows &amp; Android</li>
+              <li>Exports CSV / JSON &amp; rapports complets</li>
+              <li>Support technique prioritaire</li>
+            </ul>
+            <a href="#" class="btn btn-primary" data-buy-plan="annual" data-plan-label="Abonnement Annuel">Choisir Annuel →</a>
+          </article>
+
+          <article class="price-card">
+            <h3>Logiciel Complet</h3>
+            <div class="price" data-plan-price="full_software">950 000 FC <span>/ licence à vie</span></div>
+            <p class="muted">Acquisition définitive du logiciel sans renouvellement mensuel.</p>
+            <ul>
+              <li>5 appareils Windows &amp; Android</li>
+              <li>Mises à jour majeures incluses</li>
+              <li>Déploiement &amp; accompagnement dédiés</li>
+            </ul>
+            <a href="#" class="btn btn-outline" data-buy-plan="full_software" data-plan-label="Logiciel Complet">Acquérir le logiciel →</a>
+          </article>
+        </div>
+
+        <div class="payments-banner">
+          <h3>5 agrégateurs officiels intégrés via MaishaPay</h3>
+          <p class="muted">Pour Airtel Money, Orange Money et M-Pesa, la notification USSD transmise sur votre téléphone porte le nom marchand <strong>Prodige Finance</strong>.</p>
+          <div class="payment-logos">
+            <div class="logo-chip"><img src="assets/payments/airtel_money.png" alt="Airtel Money" /></div>
+            <div class="logo-chip"><img src="assets/payments/orange_money.png" alt="Orange Money" /></div>
+            <div class="logo-chip"><img src="assets/payments/mpesa.png" alt="M-Pesa" /></div>
+            <div class="logo-chip"><img src="assets/payments/mastercard.png" alt="MasterCard" /></div>
+            <div class="logo-chip"><img src="assets/payments/visa.png" alt="Visa Card" /></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Comparatif détaillé des licences</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Critère</th>
+                <th>Essai 14j</th>
+                <th>Mensuel</th>
+                <th>Annuel</th>
+                <th>Logiciel Complet</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Appareils autorisés</strong></td><td>1</td><td>2</td><td>3</td><td>5</td></tr>
+              <tr><td><strong>Modules métier (Stock, Factures, Dépenses, Trésorerie)</strong></td><td>Complets</td><td>Complets</td><td>Complets</td><td>Complets</td></tr>
+              <tr><td><strong>Tolérance hors-ligne licence</strong></td><td>7 jours</td><td>7 jours</td><td>7 jours</td><td>Illimitée après activation</td></tr>
+              <tr><td><strong>Confirmation par e-mail</strong></td><td>Oui</td><td>Oui</td><td>Oui</td><td>Oui</td></tr>
+              <tr><td><strong>Libération d'appareil à distance</strong></td><td>Via support</td><td>Oui</td><td>Oui</td><td>Oui (prioritaire)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Questions fréquentes sur la facturation</h2>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>Comment se déroule un paiement par Airtel Money, Orange Money ou M-Pesa ?</summary>
+            <p>Sélectionnez votre opérateur et saisissez votre numéro (+243...). Notre serveur initie la transaction auprès de MaishaPay : vous recevez immédiatement une demande USSD au nom de <strong>Prodige Finance</strong> pour saisir votre code secret Mobile Money. L'activation est automatique dès validation.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Puis-je payer avec une carte Visa ou MasterCard internationale ?</summary>
+            <p>Oui. En choisissant MasterCard ou Visa Card, vous êtes dirigé vers l'interface sécurisée MaishaPay (compatible 3D Secure). Une fois la transaction confirmée, votre licence est activée et vous recevez votre reçu par e-mail.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Que se passe-t-il si ma connexion Internet coupe pendant quelques jours ?</summary>
+            <p>Votre logiciel continue de fonctionner normalement hors-ligne avec une tolérance de 7 jours pour les abonnements récurrents. En cas d'expiration, vos données restent accessibles en lecture et exportables à tout moment.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Quelle est la différence entre l'abonnement Annuel et le Logiciel Complet ?</summary>
+            <p>L'abonnement Annuel couvre 365 jours pour 3 appareils à tarif préférentiel. Le Logiciel Complet (950 000 FC) vous octroie une licence perpétuelle pour 5 appareils sans échéance de renouvellement.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="checkoutModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <h3 id="modalPlanTitle" style="margin:0">Souscrire</h3>
+        <button id="closeModalBtn" type="button" class="btn btn-outline btn-sm">Fermer</button>
+      </div>
+      <form id="checkoutForm" class="form-grid">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div>
+            <label for="modalCountrySelect">Pays</label>
+            <select id="modalCountrySelect"></select>
+          </div>
+          <div>
+            <label for="modalCurrencySelect">Monnaie locale</label>
+            <select id="modalCurrencySelect"></select>
+          </div>
+        </div>
+        <div id="modalCountryRestriction" class="notice-box hidden">
+          Pour ce pays, seul le paiement par carte bancaire (Visa / MasterCard) est disponible.
+        </div>
+        <div>
+          <label>Choisissez votre agrégateur officiel</label>
+          <div class="payment-logos" style="justify-content:flex-start;margin-top:6px">
+            <button type="button" class="logo-chip" data-provider="AIRTEL"><img src="assets/payments/airtel_money.png" alt="Airtel Money" /></button>
+            <button type="button" class="logo-chip" data-provider="ORANGE"><img src="assets/payments/orange_money.png" alt="Orange Money" /></button>
+            <button type="button" class="logo-chip selected" data-provider="MPESA"><img src="assets/payments/mpesa.png" alt="M-Pesa" /></button>
+            <button type="button" class="logo-chip hidden" data-provider="MTN"><span class="logo-chip-text">MTN MoMo</span></button>
+            <button type="button" class="logo-chip hidden" data-provider="MOOV"><span class="logo-chip-text">Moov Money</span></button>
+            <button type="button" class="logo-chip hidden" data-provider="WAVE"><span class="logo-chip-text">Wave</span></button>
+            <button type="button" class="logo-chip" data-provider="MASTERCARD"><img src="assets/payments/mastercard.png" alt="MasterCard" /></button>
+            <button type="button" class="logo-chip" data-provider="VISA"><img src="assets/payments/visa.png" alt="Visa Card" /></button>
+          </div>
+        </div>
+        <div id="modalPhoneWrap">
+          <label for="modalPhone">Numéro Mobile Money (<span id="modalPhonePrefixHint">+243 81 / 82 / 83</span>)</label>
+          <input id="modalPhone" type="tel" placeholder="+243 812 345 678" />
+        </div>
+        <div id="modalCardFieldsWrap" class="hidden" style="display:grid;gap:10px">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div>
+              <label for="modalFirstName">Prénom du titulaire</label>
+              <input id="modalFirstName" type="text" placeholder="Jean-Paul" />
+            </div>
+            <div>
+              <label for="modalLastName">Nom du titulaire</label>
+              <input id="modalLastName" type="text" placeholder="Mwamba" />
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div>
+              <label for="modalCardPhone">Téléphone</label>
+              <input id="modalCardPhone" type="tel" placeholder="+243 812 345 678" />
+            </div>
+            <div>
+              <label for="modalCity">Ville</label>
+              <input id="modalCity" type="text" placeholder="Kinshasa" value="Kinshasa" />
+            </div>
+          </div>
+          <div>
+            <label for="modalAddress">Adresse de facturation</label>
+            <input id="modalAddress" type="text" placeholder="10 Avenue du Commerce" />
+          </div>
+        </div>
+        <div>
+          <label for="modalEmail">E-mail pour recevoir votre confirmation et reçu</label>
+          <input id="modalEmail" type="email" required placeholder="entreprise@domaine.cd" />
+        </div>
+        <div id="modalUssdNotice" class="notice-box">
+          Une demande USSD au nom de Prodige Finance sera envoyée sur ce numéro pour valider le paiement.
+        </div>
+        <button id="modalSubmitBtn" type="submit" class="btn btn-primary">Confirmer le paiement →</button>
+        <p id="modalStatus" class="muted" style="margin:0"></p>
+      </form>
+
+      <div id="paymentProcessingView" class="pay-loader-panel hidden" aria-live="polite">
+        <div class="pay-provider-pill">
+          <img id="payProcLogo" src="assets/payments/mpesa.png" alt="Opérateur" />
+          <span id="payProcPlan">Abonnement</span>
+        </div>
+
+        <div id="paySpinner" class="pay-spinner-ring" aria-hidden="true"></div>
+
+        <div id="paySuccessIcon" class="pay-status-icon success hidden" aria-hidden="true">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+
+        <div id="payErrorIcon" class="pay-status-icon error hidden" aria-hidden="true">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </div>
+
+        <div id="payExpiredIcon" class="pay-status-icon expired hidden" aria-hidden="true">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polyline points="12 7 12 12 15 14"></polyline>
+          </svg>
+        </div>
+
+        <div id="payTimerWrap" class="pay-timer-box">
+          <span style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em">Expiration</span>
+          <span id="payCountdown">04:00</span>
+        </div>
+
+        <div id="payProgressTrack" class="pay-progress-track">
+          <div id="payProgressFill" class="pay-progress-fill"></div>
+        </div>
+
+        <h3 id="payProcTitle" style="margin:4px 0 0">Traitement du paiement en cours...</h3>
+        <p id="payProcDesc" class="muted" style="margin:0;max-width:440px">
+          Veuillez valider la demande USSD sur votre téléphone. La détection s'effectue automatiquement.
+        </p>
+
+        <div class="pay-meta-card">
+          <div class="pay-meta-row"><span>Référence</span><strong id="payMetaRef">-</strong></div>
+          <div class="pay-meta-row"><span>Destination</span><strong id="payMetaTarget">-</strong></div>
+          <div class="pay-meta-row"><span>Statut détecté</span><strong id="payMetaState">En attente</strong></div>
+        </div>
+
+        <div id="modalCardActionWrap" class="hidden" style="width:100%">
+          <a id="cardSecureLinkBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="width:100%;justify-content:center">
+            Saisir le N° de carte, expiration et CVV (3D Secure) →
+          </a>
+        </div>
+
+        <div class="pay-actions-row">
+          <button id="payRetryBtn" type="button" class="btn btn-outline btn-sm hidden">Réessayer le paiement</button>
+          <a id="payDownloadBtn" href="telechargements.html" class="btn btn-primary btn-sm hidden">Télécharger le logiciel →</a>
+          <button id="payCloseDoneBtn" type="button" class="btn btn-outline btn-sm hidden">Fermer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="brand-footer">
+    <div class="container footer-row">
+      <div class="footer-sig">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="8" width="4" height="12" rx="1"/><rect x="17" y="4" width="4" height="16" rx="1"/>
+        </svg>
+        <p>Votre partenaire pour une gestion financière intelligente</p>
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Accueil</a>
+        <a href="fonctionnalites.html">Fonctionnalités</a>
+        <a href="tarifs.html">Tarifs</a>
+        <a href="telechargements.html">Téléchargements</a>
+        <a href="apropos.html">À propos</a>
+        <a href="contact.html">Contact</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

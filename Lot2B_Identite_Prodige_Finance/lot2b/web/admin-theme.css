@@ -1,0 +1,98 @@
+/* Prodige Finance — thème de l'admin web (Lot 7). Mêmes jetons que l'application Flutter. */
+:root{
+  --ink:#001C10; --forest:#002C18; --night:#042C24;
+  --brand:#046820; --vivid:#08852E; --leaf:#5CB84C; --mint:#9CDC84; --pale:#D0E8CC;
+
+  --primary:var(--brand); --on-primary:#FFFFFF;
+  --bg:#F2F5F1; --surface:#FFFFFF; --surface-high:#E9EFE9; --border:#DCE5DD;
+  --text:var(--ink); --text-muted:#475A4F;
+  --success:#0A7A2C; --warning:#B45309; --error:#B91C1C; --info:#2563EB;
+  --sidebar:var(--night); --on-sidebar:#FFFFFF;
+
+  --radius-sm:12px; --radius-md:16px; --radius-pill:999px;
+  --font-heading:'Plus Jakarta Sans','Inter',system-ui,sans-serif;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --primary:var(--leaf); --on-primary:var(--ink);
+    --bg:#07130E; --surface:#0E2118; --surface-high:#153024; --border:#24402F;
+    --text:#E6F0E8; --text-muted:#A9BBAE;
+    --success:#5CB84C; --warning:#FBBF24; --error:#F87171; --info:#60A5FA;
+    --sidebar:var(--forest);
+  }
+}
+:root[data-theme="dark"]{
+  --primary:var(--leaf); --on-primary:var(--ink);
+  --bg:#07130E; --surface:#0E2118; --surface-high:#153024; --border:#24402F;
+  --text:#E6F0E8; --text-muted:#A9BBAE;
+  --success:#5CB84C; --warning:#FBBF24; --error:#F87171; --info:#60A5FA;
+  --sidebar:var(--forest);
+}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:400 14px/1.43 var(--font-body)}
+h1,h2,h3{font-family:var(--font-heading);color:var(--text);margin:0 0 .5em;letter-spacing:-.01em}
+h1{font-size:28px;line-height:1.29;font-weight:800}
+h2{font-size:22px;line-height:1.36;font-weight:700}
+h3{font-size:18px;line-height:1.44;font-weight:700}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--text-muted)}
+
+/* Mise en page : sidebar vert nuit + contenu */
+.layout{display:grid;grid-template-columns:256px 1fr;min-height:100vh}
+.sidebar{background:var(--sidebar);color:var(--on-sidebar);padding:16px 12px}
+.sidebar .brand{display:flex;align-items:center;gap:10px;padding:8px 12px 20px;font:800 17px var(--font-heading)}
+.sidebar a{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:var(--radius-pill);
+  color:rgba(255,255,255,.78);text-decoration:none;margin-bottom:4px}
+.sidebar a:hover{background:rgba(255,255,255,.08)}
+.sidebar a.active{background:var(--vivid);color:#fff;font-weight:600}
+.topbar{display:flex;align-items:center;gap:12px;padding:12px 24px;background:var(--surface);border-bottom:1px solid var(--border)}
+.content{padding:24px;max-width:1280px;margin:0 auto}
+@media (max-width:900px){.layout{grid-template-columns:1fr}.sidebar{display:none}}
+
+/* Boutons « pilule » */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 24px;
+  border-radius:var(--radius-pill);border:1.5px solid var(--primary);background:var(--primary);
+  color:var(--on-primary);font:600 15px var(--font-body);cursor:pointer;text-decoration:none}
+.btn:hover{filter:brightness(1.08)}
+.btn:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+.btn-outline{background:transparent;color:var(--primary)}
+.btn-danger{background:var(--error);border-color:var(--error);color:#fff}
+
+/* Cartes et KPI */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:16px}
+.kpis{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.kpi{border-radius:var(--radius-md);padding:16px;border:1px solid transparent}
+.kpi .label{font-weight:600}
+.kpi .value{font:800 24px var(--font-heading);margin-top:12px;font-variant-numeric:tabular-nums}
+.kpi .unit{font:600 14px var(--font-body);opacity:.85;margin-left:4px}
+.kpi.green{background:var(--vivid);color:#fff}
+.kpi.dark{background:var(--night);color:#fff}
+.kpi.mint{background:var(--mint);color:var(--ink)}
+.kpi.neutral{background:var(--surface);color:var(--text);border-color:var(--border)}
+
+/* Badges (statuts) : toujours texte + couleur */
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:var(--radius-pill);font-size:12px;font-weight:600}
+.badge.ok{background:var(--pale);color:var(--forest)}
+.badge.warn{background:#FDE9CC;color:#7A3A06}
+.badge.err{background:#FBDADA;color:#8F1414}
+.badge.off{background:var(--surface-high);color:var(--text-muted)}
+
+/* Tableaux */
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface)}
+table{width:100%;border-collapse:collapse}
+th{position:sticky;top:0;background:var(--surface-high);text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);padding:12px 16px}
+td{padding:12px 16px;border-top:1px solid var(--border)}
+td.amount{text-align:right;font-variant-numeric:tabular-nums}
+
+/* Formulaires */
+input,select,textarea{width:100%;min-height:44px;padding:10px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);
+  background:var(--surface);color:var(--text);font:400 14px var(--font-body)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--primary);border-color:var(--primary)}
+label{display:block;font-weight:600;margin-bottom:6px}
+
+/* Bandeau de signature */
+.brand-footer{background:var(--forest);color:rgba(255,255,255,.9);padding:20px 24px;
+  font-style:italic;letter-spacing:.1em}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

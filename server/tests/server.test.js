@@ -1,0 +1,436 @@
+process.env.DISABLE_API_ENV = 'true';
+process.env.MAISHAPAY_SANDBOX = 'true';
+process.env.MAISHAPAY_WEBHOOK_SECRET = 'test-webhook-secret';
+
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { after, before, describe, it } from 'node:test';
+
+describe('Prodige Finance Server — MaishaPay, Brevo, Analytics & Admin OTP', () => {
+  let server;
+  let baseUrl;
+  let store;
+  const sentEmails = [];
+
+  before(async () => {
+    const { createStore } = await import('../src/db/store.js');
+    const { buildApp } = await import('../src/index.js');
+    const { BrevoService } = await import('../src/services/brevoService.js');
+    const { MaishaPayService } = await import('../src/services/maishapayService.js');
+
+    store = createStore({ persistLocal: false });
+    const brevoService = new BrevoService({
+      sendTransport: async (payload) => {
+        sentEmails.push(payload);
+        return { delivered: true, simulated: true, messageId: `mock-${sentEmails.length}` };
+      },
+    });
+    const maishaPay = new MaishaPayService(store, { brevoService });
+    const app = buildApp({ store, brevoService, maishaPay });
+    await new Promise((resolve) => {
+      server = app.listen(0, () => {
+        const addr = server.address();
+        baseUrl = `http://127.0.0.1:${addr.port}`;
+        resolve();
+      });
+    });
+  });
+
+  after(async () => {
+    if (server) await new Promise((resolve) => server.close(resolve));
+  });
+
+  it('healthcheck returns ok', async () => {
+    const res = await fetch(`${baseUrl}/api/health`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.status, 'ok');
+  });
+
+  it('lists all 5 payment aggregators with Prodige Finance merchant label', async () => {
+    const res = await fetch(`${baseUrl}/api/payments/providers`);
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.merchantName, 'Prodige Finance');
+    assert.deepEqual(
+      data.providers.map((p) => p.id),
+      ['AIRTEL', 'ORANGE', 'MPESA', 'MASTERCARD', 'VISA'],
+    );
+  });
+
+  it('triggers USSD order with Prodige Finance name for Mobile Money and supports Cards & full software', async () => {
+    const userToken = 'demo-user:22222222-2222-4222-8222-222222222222';
+
+    // Mobile Money without phone must be rejected
+    const missingPhoneRes = await fetch(`${baseUrl}/api/payments/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userToken}` },
+      body: JSON.stringify({ planId: 'monthly', provider: 'AIRTEL' }),
+    });
+    assert.equal(missingPhoneRes.status, 400);
+
+    // Wrong operator prefix for M-Pesa must be rejected upfront with clear error
+    const mismatchRes = await fetch(`${baseUrl}/api/payments/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userToken}` },
+      body: JSON.stringify({ planId: 'monthly', provider: 'MPESA', phone: '0851234567' }),
+    });
+    assert.equal(mismatchRes.status, 400);
+
+    // Airtel Money USSD order with local 099... normalization
+    const airtelRes = await fetch(`${baseUrl}/api/payments/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userToken}` },
+      body: JSON.stringify({ planId: 'full_software', provider: 'AIRTEL', phone: '0991234567' }),
+    });
+    assert.equal(airtelRes.status, 201);
+    const airtelOrder = await airtelRes.json();
+    assert.equal(airtelOrder.ussdTriggered, true);
+    assert.equal(airtelOrder.ussdMerchantName, 'Prodige Finance');
+    assert.equal(airtelOrder.phone, '+243991234567');
+    assert.equal(airtelOrder.amountCents, 950000);
+
+    // Visa Card order (no phone required, CARD channel)
+    const visaRes = await fetch(`${baseUrl}/api/payments/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userToken}` },
+      body: JSON.stringify({ planId: 'annual', provider: 'VISA', email: 'client@test.cd' }),
+    });
+    assert.equal(visaRes.status, 201);
+    const visaOrder = await visaRes.json();
+    assert.equal(visaOrder.channel, 'CARD');
+    assert.equal(visaOrder.provider, 'VISA');
+    assert.equal(visaOrder.checkoutForm.fields.merchantName, 'Prodige Finance');
+  });
+
+  it('activates license idempotently via MaishaPay webhook and sends Brevo confirmation email', async () => {
+    const userToken = 'demo-user:22222222-2222-4222-8222-222222222222';
+    const orderRes = await fetch(`${baseUrl}/api/payments/create`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${userToken}`,
+      },
+      body: JSON.stringify({ planId: 'monthly', provider: 'MPESA', phone: '+243818112233' }),
+    });
+    assert.equal(orderRes.status, 201);
+    const order = await orderRes.json();
+    assert.equal(order.amountCents, 35000);
+    assert.equal(order.currency, 'CDF');
+
+    const webhookBody = JSON.stringify({
+      reference: order.reference,
+      status: 'paid',
+      amount_cents: 35000,
+      currency: 'CDF',
+    });
+    const sig = crypto
+      .createHmac('sha256', process.env.MAISHAPAY_WEBHOOK_SECRET)
+      .update(webhookBody)
+      .digest('hex');
+
+    const wh1 = await fetch(`${baseUrl}/api/webhooks/maishapay`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-maishapay-signature': sig,
+      },
+      body: webhookBody,
+    });
+    assert.equal(wh1.status, 200);
+    const wh1Json = await wh1.json();
+    assert.equal(wh1Json.status, 'activated');
+    assert.equal(wh1Json.emailResult.delivered, true);
+
+    const confirmationMail = sentEmails.find((m) => m.subject.includes(order.reference));
+    assert.ok(confirmationMail, 'Brevo confirmation email should be sent');
+    assert.equal(confirmationMail.to[0].email, 'grace@clinique-espoir.cd');
+
+    const wh2 = await fetch(`${baseUrl}/api/webhooks/maishapay`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-maishapay-signature': sig,
+      },
+      body: webhookBody,
+    });
+    assert.equal(wh2.status, 200);
+    const wh2Json = await wh2.json();
+    assert.equal(wh2Json.idempotent, true);
+  });
+
+  it('rejects tampered payment amount on webhook', async () => {
+    const userToken = 'demo-user:22222222-2222-4222-8222-222222222222';
+    const orderRes = await fetch(`${baseUrl}/api/payments/create`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${userToken}`,
+      },
+      body: JSON.stringify({ planId: 'annual', provider: 'MASTERCARD' }),
+    });
+    const order = await orderRes.json();
+
+    const tamperedBody = JSON.stringify({
+      reference: order.reference,
+      status: 'paid',
+      amount_cents: 100,
+      currency: 'CDF',
+    });
+    const sig = crypto
+      .createHmac('sha256', process.env.MAISHAPAY_WEBHOOK_SECRET)
+      .update(tamperedBody)
+      .digest('hex');
+
+    const wh = await fetch(`${baseUrl}/api/webhooks/maishapay`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-maishapay-signature': sig,
+      },
+      body: tamperedBody,
+    });
+    assert.equal(wh.status, 422);
+  });
+
+  it('allows first Admin login without OTP (prodige@finance.com), configures OTP in settings, then enforces OTP on next login', async () => {
+    const adminEmail = 'prodige@finance.com';
+    const adminPass = 'ProdigeFin2026';
+
+    // Wrong password must fail
+    const badLogin = await fetch(`${baseUrl}/api/admin/login/initiate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: adminEmail, password: 'WrongPassword' }),
+    });
+    assert.equal(badLogin.status, 401);
+
+    // 1st login: OTP not enabled yet -> direct login without OTP
+    const firstLogin = await fetch(`${baseUrl}/api/admin/login/initiate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: adminEmail, password: adminPass }),
+    });
+    assert.equal(firstLogin.status, 200);
+    const firstData = await firstLogin.json();
+    assert.equal(firstData.otpRequired, false);
+    assert.equal(firstData.otpEnabled, false);
+    assert.ok(firstData.token);
+
+    // Admin enables OTP from Settings
+    const prepRes = await fetch(`${baseUrl}/api/admin/settings/otp/prepare`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${firstData.token}`,
+      },
+      body: JSON.stringify({ otpChannel: 'email', otpEmail: adminEmail }),
+    });
+    assert.equal(prepRes.status, 200);
+
+    const setupMail = sentEmails.filter((m) => m.to[0].email === adminEmail).at(-1);
+    assert.ok(setupMail, 'OTP activation email should be sent via Brevo');
+    const setupOtp = setupMail.textContent.match(/\b(\d{6})\b/)[1];
+
+    const confirmRes = await fetch(`${baseUrl}/api/admin/settings/otp/confirm`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${firstData.token}`,
+      },
+      body: JSON.stringify({ otp: setupOtp }),
+    });
+    assert.equal(confirmRes.status, 200);
+    const confirmData = await confirmRes.json();
+    assert.equal(confirmData.otpEnabled, true);
+
+    const evtRes = await fetch(`${baseUrl}/api/analytics/events`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ eventName: 'invoice_created', platform: 'windows' }),
+    });
+    assert.equal(evtRes.status, 201);
+
+    // 2nd login: OTP is now enforced
+    const login1 = await fetch(`${baseUrl}/api/admin/login/initiate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: adminEmail, password: adminPass }),
+    });
+    assert.equal(login1.status, 200);
+    const login1Data = await login1.json();
+    assert.equal(login1Data.otpRequired, true);
+
+    const loginMail = sentEmails.filter((m) => m.to[0].email === adminEmail).at(-1);
+    const loginOtp = loginMail.textContent.match(/\b(\d{6})\b/)[1];
+
+    const login2 = await fetch(`${baseUrl}/api/admin/login/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: adminEmail, otp: loginOtp }),
+    });
+    assert.equal(login2.status, 200);
+    const { token } = await login2.json();
+    assert.ok(token);
+
+    const analyticsRes = await fetch(`${baseUrl}/api/admin/analytics`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(analyticsRes.status, 200);
+    const analytics = await analyticsRes.json();
+    assert.ok(analytics.totalEvents7d >= 1);
+  });
+
+  it('exposes releases manifest and accepts website contact form', async () => {
+    const relRes = await fetch(`${baseUrl}/api/releases`);
+    assert.equal(relRes.status, 200);
+    const rel = await relRes.json();
+    assert.ok(rel.artifacts.clientWindows);
+    assert.ok(rel.artifacts.clientAndroid);
+    assert.equal(rel.artifacts.adminWindows, undefined);
+    assert.equal(rel.artifacts.adminAndroid, undefined);
+
+    const contactRes = await fetch(`${baseUrl}/api/contact`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Test PME',
+        email: 'pme@test.cd',
+        subject: 'Logiciel Complet',
+        message: 'Bonjour, nous souhaitons acquérir le logiciel complet.',
+      }),
+    });
+    assert.equal(contactRes.status, 201);
+  });
+
+  it('supports same-page public checkout without JWT token and polls payment status', async () => {
+    const chkRes = await fetch(`${baseUrl}/api/payments/public-checkout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        planId: 'full_software',
+        provider: 'ORANGE',
+        phone: '0851234567',
+        email: 'acheteur@entreprise.cd',
+      }),
+    });
+    assert.equal(chkRes.status, 201);
+    const order = await chkRes.json();
+    assert.equal(order.ussdTriggered, true);
+    assert.equal(order.ussdMerchantName, 'Prodige Finance');
+    assert.equal(order.phone, '+243851234567');
+
+    const statusRes = await fetch(`${baseUrl}/api/payments/public-status/${order.reference}`);
+    assert.equal(statusRes.status, 200);
+    const st = await statusRes.json();
+    assert.equal(st.reference, order.reference);
+    assert.equal(st.status, 'pending');
+  });
+
+  it('enforces country Mobile Money restrictions, local currency conversion, and card return page', async () => {
+    const cfgRes = await fetch(`${baseUrl}/api/payments/config`);
+    assert.equal(cfgRes.status, 200);
+    const cfg = await cfgRes.json();
+    assert.ok(cfg.countries.some((c) => c.code === 'CD' && c.mobileMoneySupported));
+    assert.ok(cfg.countries.some((c) => c.code === 'FR' && !c.mobileMoneySupported));
+
+    // France does not support Mobile Money -> must reject AIRTEL
+    const frMomo = await fetch(`${baseUrl}/api/payments/public-checkout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        planId: 'monthly',
+        countryCode: 'FR',
+        currency: 'EUR',
+        provider: 'AIRTEL',
+        phone: '+33612345678',
+        email: 'client@paris.fr',
+      }),
+    });
+    assert.equal(frMomo.status, 400);
+
+    // France with VISA in EUR succeeds and callbackUrl targets card-return
+    const frCard = await fetch(`${baseUrl}/api/payments/public-checkout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        planId: 'monthly',
+        countryCode: 'FR',
+        currency: 'EUR',
+        provider: 'VISA',
+        firstName: 'Luc',
+        lastName: 'Martin',
+        phone: '+33612345678',
+        address: '10 Rue de Rivoli',
+        city: 'Paris',
+        email: 'client@paris.fr',
+      }),
+    });
+    assert.equal(frCard.status, 201);
+    const frOrder = await frCard.json();
+    assert.equal(frOrder.currency, 'EUR');
+    assert.ok(frOrder.checkoutForm.fields.callbackUrl.includes('/api/payments/card-return'));
+
+    const cardReturnRes = await fetch(
+      `${baseUrl}/api/payments/card-return?reference=${frOrder.reference}&returnTo=/tarifs.html`,
+    );
+    assert.equal(cardReturnRes.status, 200);
+    const html = await cardReturnRes.text();
+    assert.ok(html.includes(frOrder.reference));
+  });
+
+  it('allows Admin to update product prices and withdraw collected funds via aggregators', async () => {
+    const adminEmail = 'prodige@finance.com';
+    const login1 = await fetch(`${baseUrl}/api/admin/login/initiate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: adminEmail, password: 'ProdigeFin2026' }),
+    });
+    const login1Data = await login1.json();
+    let token = login1Data.token;
+    if (login1Data.otpRequired) {
+      const loginMail = sentEmails.filter((m) => m.to[0].email === adminEmail).at(-1);
+      const otp = loginMail.textContent.match(/\b(\d{6})\b/)[1];
+      const login2 = await fetch(`${baseUrl}/api/admin/login/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: adminEmail, otp }),
+      });
+      token = (await login2.json()).token;
+    }
+
+    // Update monthly plan price from 35000 to 42000 CDF
+    const patchRes = await fetch(`${baseUrl}/api/admin/plans/monthly`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ price_cents: 42000 }),
+    });
+    assert.equal(patchRes.status, 200);
+    const updatedPlan = await patchRes.json();
+    assert.equal(updatedPlan.plan.price_cents, 42000);
+
+    // Check treasury balance and execute an Airtel withdrawal
+    const trRes = await fetch(`${baseUrl}/api/admin/treasury`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(trRes.status, 200);
+    const tr = await trRes.json();
+    assert.ok(tr.byCurrency.CDF.availableCents >= 50000);
+
+    const wdRes = await fetch(`${baseUrl}/api/admin/treasury/withdraw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        provider: 'AIRTEL',
+        destination: '0991112233',
+        accountName: 'Prodige Finance',
+        amountCents: 25000,
+        currency: 'CDF',
+      }),
+    });
+    assert.equal(wdRes.status, 201);
+    const wdData = await wdRes.json();
+    assert.equal(wdData.withdrawal.amount_cents, 25000);
+    assert.equal(wdData.withdrawal.provider, 'AIRTEL');
+  });
+});

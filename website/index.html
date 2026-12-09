@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prodige Finance — Logiciel de gestion comptable, stocks et facturation</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="diag-bg" aria-hidden="true"></div>
+  <div class="wave-motif" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container nav-row">
+      <a href="index.html" class="brand-lockup" aria-label="Prodige Finance Accueil">
+        <svg width="40" height="40" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+          <path d="M36 92V28h34c18 0 30 10.5 30 25.5S88 79 70 79H52v13H36Z" fill="#042C24"/>
+          <path d="M52 64h16c9.5 0 15.5-4.5 15.5-10.5S77.5 43 68 43H52v21Z" fill="#FFFFFF"/>
+          <rect x="20" y="72" width="12" height="20" rx="3" fill="#5CB84C"/>
+          <rect x="36" y="58" width="12" height="34" rx="3" fill="#08852E"/>
+          <rect x="52" y="44" width="12" height="48" rx="3" fill="#046820"/>
+        </svg>
+        <span class="brand-divider"></span>
+        <span class="brand-words"><strong>PRODIGE</strong><span>FINANCE</span></span>
+      </a>
+
+      <nav class="main-nav" aria-label="Navigation principale">
+        <a href="index.html" class="active">Accueil</a>
+        <a href="fonctionnalites.html">Fonctionnalités</a>
+        <a href="tarifs.html">Tarifs</a>
+        <a href="telechargements.html">Téléchargements</a>
+        <a href="apropos.html">À propos</a>
+        <a href="contact.html">Contact</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="telechargements.html" class="btn btn-outline">Télécharger →</a>
+        <button id="mobileMenuBtn" class="mobile-toggle" type="button">Menu ▾</button>
+      </div>
+    </div>
+    <div id="mobileNavDrawer" class="mobile-drawer">
+      <a href="index.html">Accueil</a>
+      <a href="fonctionnalites.html">Fonctionnalités</a>
+      <a href="tarifs.html">Tarifs</a>
+      <a href="telechargements.html">Téléchargements</a>
+      <a href="apropos.html">À propos</a>
+      <a href="contact.html">Contact</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy hero-animate">
+          <div class="pill-badge"><span class="live-dot"></span>Solution de gestion financière pour entreprises</div>
+          <h1>
+            Prodige Finance<br />
+            Gérez, Analysez,<br />
+            <span class="accent">Développez.</span>
+          </h1>
+          <p class="hero-sub">
+            Centralisez vos ventes, votre inventaire, vos factures A4/80 mm, vos dépenses et votre trésorerie dans un seul logiciel Windows et une application mobile Android — conçus pour fonctionner sans interruption, même hors connexion Internet.
+          </p>
+          <div class="hero-actions">
+            <a href="tarifs.html" class="btn btn-primary">Commencer maintenant →</a>
+            <a href="fonctionnalites.html" class="btn btn-outline">▶ Découvrir les fonctionnalités</a>
+          </div>
+        </div>
+
+        <div class="device-stage hero-animate-delay">
+          <div class="laptop-frame" role="img" aria-label="Aperçu du tableau de bord desktop et mobile Prodige Finance">
+            <div class="laptop-cam"></div>
+            <div class="laptop-screen">
+              <aside class="mock-sidebar">
+                <div class="mock-brand">PRODIGE <span>FINANCE</span></div>
+                <div class="mock-item active">Tableau de bord</div>
+                <div class="mock-item">Ventes</div>
+                <div class="mock-item">Achats</div>
+                <div class="mock-item">Dépenses</div>
+                <div class="mock-item">Stocks</div>
+                <div class="mock-item">Rapports</div>
+                <div class="mock-item">Paramètres</div>
+              </aside>
+              <div class="mock-main">
+                <div class="mock-top">
+                  <strong>Tableau de bord</strong>
+                  <span class="mock-date">Novembre 2026 ▾</span>
+                </div>
+                <div class="mock-kpis">
+                  <div class="mk mk-green"><span>Chiffre d'affaires ↗</span><strong>2 500 000 FC</strong></div>
+                  <div class="mk mk-dark"><span>Dépenses ↘</span><strong>1 200 000 FC</strong></div>
+                  <div class="mk mk-mint"><span>Bénéfice ↗</span><strong>1 300 000 FC</strong></div>
+                  <div class="mk mk-white"><span>Stock</span><strong>78 %</strong></div>
+                </div>
+                <div class="mock-charts">
+                  <div class="mock-card">
+                    <div class="mock-card-title"><span>Évolution des ventes</span><span style="color:#08852E">+24 %</span></div>
+                    <svg viewBox="0 0 220 90" class="mock-svg">
+                      <defs>
+                        <linearGradient id="salesGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#08852E" stop-opacity="0.34"/>
+                          <stop offset="100%" stop-color="#08852E" stop-opacity="0"/>
+                        </linearGradient>
+                      </defs>
+                      <line x1="10" y1="25" x2="210" y2="25" stroke="#DCE5DD" stroke-dasharray="3 3"/>
+                      <line x1="10" y1="55" x2="210" y2="55" stroke="#DCE5DD" stroke-dasharray="3 3"/>
+                      <path d="M10 75 L48 54 L88 60 L128 40 L168 28 L208 14 L208 85 L10 85 Z" fill="url(#salesGrad)"/>
+                      <polyline class="chart-line-anim" points="10,75 48,54 88,60 128,40 168,28 208,14" fill="none" stroke="#08852E" stroke-width="2.6" stroke-linecap="round"/>
+                      <circle cx="48" cy="54" r="3" fill="#08852E"/><circle cx="128" cy="40" r="3" fill="#08852E"/><circle cx="208" cy="14" r="3.5" fill="#046820"/>
+                    </svg>
+                  </div>
+                  <div class="mock-card">
+                    <div class="mock-card-title"><span>Répartition charges</span></div>
+                    <div class="donut-row">
+                      <svg viewBox="0 0 100 100" width="76" height="76">
+                        <circle cx="50" cy="50" r="34" fill="none" stroke="#9CDC84" stroke-width="14" stroke-dasharray="90 214"/>
+                        <circle cx="50" cy="50" r="34" fill="none" stroke="#08852E" stroke-width="14" stroke-dasharray="60 214" stroke-dashoffset="-90"/>
+                        <circle cx="50" cy="50" r="34" fill="none" stroke="#5CB84C" stroke-width="14" stroke-dasharray="40 214" stroke-dashoffset="-150"/>
+                        <circle cx="50" cy="50" r="34" fill="none" stroke="#042C24" stroke-width="14" stroke-dasharray="24 214" stroke-dashoffset="-190"/>
+                      </svg>
+                      <ul class="donut-legend">
+                        <li><i style="background:#08852E"></i>Transport</li>
+                        <li><i style="background:#5CB84C"></i>Loyer</li>
+                        <li><i style="background:#9CDC84"></i>Salaires</li>
+                        <li><i style="background:#042C24"></i>Autres</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="laptop-base"></div>
+
+          <div class="phone-float" aria-hidden="true">
+            <div class="phone-screen">
+              <div class="phone-notch"></div>
+              <div style="font-weight:800;margin-bottom:6px;color:#001C10">Prodige Mobile</div>
+              <div class="phone-kpi"><span>Bénéfice net</span><strong>1 300 000 FC</strong></div>
+              <div class="phone-mini">
+                <div style="display:flex;justify-content:space-between"><span>FAC-006</span><strong style="color:#0A7A2C">Payée</strong></div>
+                <div style="color:#475A4F;margin-top:2px">2 500 000 FC</div>
+              </div>
+              <div class="phone-pill">+ Nouvelle facture</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="features-strip">
+      <div class="container strip-grid">
+        <div class="strip-item">
+          <div class="icon-circle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/></svg>
+          </div>
+          <span>Tableau de bord<br />intuitif</span>
+        </div>
+        <div class="strip-item">
+          <div class="icon-circle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          </div>
+          <span>Gestion des<br />stocks</span>
+        </div>
+        <div class="strip-item">
+          <div class="icon-circle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+          </div>
+          <span>Suivi des ventes<br />et achats</span>
+        </div>
+        <div class="strip-item">
+          <div class="icon-circle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8" y2="10.01"/><line x1="12" y1="10" x2="12" y2="10.01"/><line x1="16" y1="10" x2="16" y2="10.01"/><line x1="8" y1="14" x2="8" y2="14.01"/><line x1="12" y1="14" x2="12" y2="14.01"/><line x1="16" y1="14" x2="16" y2="14.01"/></svg>
+          </div>
+          <span>Calcul automatique<br />du bénéfice</span>
+        </div>
+        <div class="strip-item">
+          <div class="icon-circle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          </div>
+          <span>Rapports détaillés<br />(PDF/CSV)</span>
+        </div>
+        <div class="strip-item">
+          <div class="icon-circle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+          </div>
+          <span>Sécurité des<br />données</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="pill-badge">Performance opérationnelle</div>
+          <h2>Des chiffres fiables à chaque vente, même sans Internet</h2>
+          <p class="muted">Conçu pour éliminer les cahiers papier, les fichiers Excel dispersés et les ruptures de stock imprévues.</p>
+        </div>
+        <div class="grid-4">
+          <div class="stat-card">
+            <div class="stat-value">100 %</div>
+            <div class="stat-label">Exploitable hors-ligne</div>
+            <p class="muted" style="margin:6px 0 0;font-size:14px">Vos caisses Windows et téléphones Android continuent d'encaisser sans connexion.</p>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value">&lt; 3 sec</div>
+            <div class="stat-label">Ouverture et recherche</div>
+            <p class="muted" style="margin:6px 0 0;font-size:14px">Base SQLite indexée capable de gérer plus de 50 000 lignes de produits et factures.</p>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value">5 canaux</div>
+            <div class="stat-label">Paiements MaishaPay</div>
+            <p class="muted" style="margin:6px 0 0;font-size:14px">Airtel Money, Orange Money, M-Pesa (USSD Prodige Finance), MasterCard et Visa Card.</p>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value">24/7</div>
+            <div class="stat-label">Contrôle des écarts</div>
+            <p class="muted" style="margin:6px 0 0;font-size:14px">Chaque remise, ajustement de stock ou suppression est tracé dans le journal d'audit.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div class="pill-badge">Métiers accompagnés</div>
+          <h2>Adapté à votre réalité commerciale</h2>
+          <p class="muted">Que vous dirigiez une boutique de quartier, un dépôt de gros ou un cabinet de services, l'outil s'ajuste à vos devises (CDF, USD, EUR, FCFA) et à votre TVA.</p>
+        </div>
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-ui-thumb">
+              <div class="mini-row" style="margin-bottom:6px"><strong>Ticket 80 mm #FAC-0148</strong><span class="status-ok">Encaissé</span></div>
+              <div class="mini-row"><span>Caisse Principale (CDF)</span><strong>+185 000 FC</strong></div>
+            </div>
+            <h3>Boutiques &amp; Points de vente</h3>
+            <p class="muted">Encaissez rapidement au comptoir, imprimez des tickets thermiques 80 mm et surveillez les produits proches du seuil d'alerte avant la rupture.</p>
+            <ul class="check-list">
+              <li>Recherche instantanée par nom, SKU ou code-barres</li>
+              <li>Paiements multiples : espèces, banque et Mobile Money</li>
+              <li>Clôture journalière de caisse en un coup d'œil</li>
+            </ul>
+          </article>
+          <article class="card">
+            <div class="card-ui-thumb">
+              <div class="mini-row" style="margin-bottom:6px"><strong>Bon d'achat #ACH-2026-009</strong><span class="status-ok">Réceptionné</span></div>
+              <div class="mini-row"><span>Valorisation CMP mise à jour</span><strong>1 420 000 FC</strong></div>
+            </div>
+            <h3>Pharmacies, Cliniques &amp; Dépôts</h3>
+            <p class="muted">Maîtrisez la valorisation de votre stock par coût moyen pondéré (CMP) à chaque bon d'achat fournisseur réceptionné.</p>
+            <ul class="check-list">
+              <li>Suivi détaillé des entrées, sorties et inventaires</li>
+              <li>Fiches fournisseurs avec suivi des dettes à régler</li>
+              <li>Traçabilité complète par utilisateur (Propriétaire, Comptable, Vendeur)</li>
+            </ul>
+          </article>
+          <article class="card">
+            <div class="card-ui-thumb">
+              <div class="mini-row" style="margin-bottom:6px"><strong>Devis #DEV-042 → Facture PDF</strong><span class="status-warn">Acompte 50 %</span></div>
+              <div class="mini-row"><span>TVA collectée (16 %)</span><strong>184 000 FC</strong></div>
+            </div>
+            <h3>Prestataires de services &amp; PME</h3>
+            <p class="muted">Émettez des devis professionnels convertibles en factures A4 PDF, suivez les paiements partiels et relancez les factures en retard.</p>
+            <ul class="check-list">
+              <li>Gestion des prestations sans décrément de stock</li>
+              <li>Numérotation automatique configurable (ex. FAC-2026-0001)</li>
+              <li>Calcul automatique de la TVA collectée et du résultat net</li>
+            </ul>
+          </article>
+          <article class="card card-highlight">
+            <div class="card-ui-thumb">
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px">
+                <span style="color:#9CDC84;font-weight:700">Onboarding 3 étapes</span>
+                <span style="color:rgba(255,255,255,0.8)">Prêt en 5 min</span>
+              </div>
+              <div class="progress-track" style="background:rgba(255,255,255,0.16)"><div class="progress-fill" style="width:100%;background:#9CDC84"></div></div>
+            </div>
+            <h3>Démarrage en 3 étapes simples</h3>
+            <p>Passez de zéro à une comptabilité structurée en moins de 5 minutes :</p>
+            <ul class="check-list" style="color:rgba(255,255,255,0.85)">
+              <li style="color:rgba(255,255,255,0.88)"><strong>1.</strong> Téléchargez le logiciel Windows ou l'APK Android et activez votre essai gratuit de 14 jours.</li>
+              <li style="color:rgba(255,255,255,0.88)"><strong>2.</strong> Renseignez votre entreprise, votre devise principale (<code>FC</code> ou <code>$</code>) et votre code PIN de verrouillage.</li>
+              <li style="color:rgba(255,255,255,0.88)"><strong>3.</strong> Créez vos premiers articles, émettez vos factures et suivez votre bénéfice en direct.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="cta-banner">
+          <div>
+            <h2>Prêt à structurer vos finances dès aujourd'hui ?</h2>
+            <p>Téléchargez l'application Client pour Windows ou Android, ou choisissez votre formule d'abonnement.</p>
+          </div>
+          <div class="hero-actions">
+            <a href="telechargements.html" class="btn btn-primary" style="background:var(--vivid);border-color:var(--vivid)">Télécharger →</a>
+            <a href="tarifs.html" class="btn btn-outline">Voir les tarifs</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="brand-footer">
+    <div class="container footer-row">
+      <div class="footer-sig">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="8" width="4" height="12" rx="1"/><rect x="17" y="4" width="4" height="16" rx="1"/>
+        </svg>
+        <p>Votre partenaire pour une gestion financière intelligente</p>
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Accueil</a>
+        <a href="fonctionnalites.html">Fonctionnalités</a>
+        <a href="tarifs.html">Tarifs</a>
+        <a href="telechargements.html">Téléchargements</a>
+        <a href="apropos.html">À propos</a>
+        <a href="contact.html">Contact</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 90" fill="none">
+  <g transform="translate(8, 8) scale(0.62)">
+    <path d="M36 92V28h34c18 0 30 10.5 30 25.5S88 79 70 79H52v13H36Z" fill="#9CDC84"/>
+    <path d="M52 64h16c9.5 0 15.5-4.5 15.5-10.5S77.5 43 68 43H52v21Z" fill="#042C24"/>
+    <rect x="20" y="72" width="12" height="20" rx="3" fill="#9CDC84"/>
+    <rect x="36" y="58" width="12" height="34" rx="3" fill="#5CB84C"/>
+    <rect x="52" y="44" width="12" height="48" rx="3" fill="#08852E"/>
+  </g>
+  <line x1="88" y1="18" x2="88" y2="72" stroke="#24402F" stroke-width="2"/>
+  <text x="104" y="42" font-family="Plus Jakarta Sans, Inter, sans-serif" font-weight="800" font-size="26" fill="#FFFFFF" letter-spacing="1">PRODIGE</text>
+  <text x="104" y="68" font-family="Plus Jakarta Sans, Inter, sans-serif" font-weight="700" font-size="22" fill="#5CB84C" letter-spacing="1.5">FINANCE</text>
+</svg>

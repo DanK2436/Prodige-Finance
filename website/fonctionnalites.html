@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fonctionnalités — Prodige Finance</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="diag-bg" aria-hidden="true"></div>
+  <div class="wave-motif" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container nav-row">
+      <a href="index.html" class="brand-lockup">
+        <svg width="40" height="40" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+          <path d="M36 92V28h34c18 0 30 10.5 30 25.5S88 79 70 79H52v13H36Z" fill="#042C24"/>
+          <path d="M52 64h16c9.5 0 15.5-4.5 15.5-10.5S77.5 43 68 43H52v21Z" fill="#FFFFFF"/>
+          <rect x="20" y="72" width="12" height="20" rx="3" fill="#5CB84C"/>
+          <rect x="36" y="58" width="12" height="34" rx="3" fill="#08852E"/>
+          <rect x="52" y="44" width="12" height="48" rx="3" fill="#046820"/>
+        </svg>
+        <span class="brand-divider"></span>
+        <span class="brand-words"><strong>PRODIGE</strong><span>FINANCE</span></span>
+      </a>
+      <nav class="main-nav">
+        <a href="index.html">Accueil</a>
+        <a href="fonctionnalites.html" class="active">Fonctionnalités</a>
+        <a href="tarifs.html">Tarifs</a>
+        <a href="telechargements.html">Téléchargements</a>
+        <a href="apropos.html">À propos</a>
+        <a href="contact.html">Contact</a>
+      </nav>
+      <div class="nav-actions">
+        <a href="telechargements.html" class="btn btn-outline">Télécharger →</a>
+        <button id="mobileMenuBtn" class="mobile-toggle" type="button">Menu ▾</button>
+      </div>
+    </div>
+    <div id="mobileNavDrawer" class="mobile-drawer">
+      <a href="index.html">Accueil</a>
+      <a href="fonctionnalites.html">Fonctionnalités</a>
+      <a href="tarifs.html">Tarifs</a>
+      <a href="telechargements.html">Téléchargements</a>
+      <a href="apropos.html">À propos</a>
+      <a href="contact.html">Contact</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-banner">
+      <div class="container">
+        <div class="pill-badge">Architecture métier complète</div>
+        <h1>Chaque module est conçu pour réduire les clics et éviter les erreurs de saisie</h1>
+        <p>Retrouvez exactement les mêmes écrans, calculs et rapports sur votre ordinateur Windows et votre téléphone Android.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="split-block">
+          <div>
+            <span class="pill-badge">01 · Pilotage financier</span>
+            <h2 style="margin:12px 0 8px">Tableau de bord décisionnel en temps réel</h2>
+            <p class="muted">Visualisez la santé financière de votre entreprise à la seconde où une facture ou une dépense est enregistrée. Filtrez sur aujourd'hui, 7 jours, 30 jours, l'année en cours ou l'historique complet.</p>
+            <ul class="check-list">
+              <li>Cartes KPI haute lisibilité : Chiffre d'affaires, Dépenses, Bénéfice net et Taux de stock.</li>
+              <li>Suivi immédiat des créances clients et des dettes fournisseurs.</li>
+              <li>Alertes automatiques : produits en stock bas, factures en retard et expiration de licence.</li>
+              <li>Courbe d'évolution mensuelle des ventes et anneau de répartition des charges.</li>
+            </ul>
+          </div>
+          <div class="ui-mockup">
+            <div class="ui-mockup-bar">
+              <span>Tableau de bord — Novembre 2026</span>
+              <div class="ui-dots"><span></span><span></span><span></span></div>
+            </div>
+            <div class="ui-mockup-body">
+              <div class="mock-kpis" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px">
+                <div class="mk mk-green"><span>CA Validé</span><strong>2 500 000 FC</strong></div>
+                <div class="mk mk-dark"><span>Dépenses</span><strong>1 200 000 FC</strong></div>
+                <div class="mk mk-mint"><span>Bénéfice</span><strong>1 300 000 FC</strong></div>
+              </div>
+              <div class="mini-row"><strong>Créances clients à recouvrer</strong><span class="status-warn">350 000 FC</span></div>
+              <div class="mini-row"><strong>Synchronisation locale</strong><span class="status-ok">À jour</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="split-block reverse">
+          <div>
+            <span class="pill-badge">02 · Facturation &amp; Encaissements</span>
+            <h2 style="margin:12px 0 8px">Factures A4, tickets 80 mm, devis et notes de crédit</h2>
+            <p class="muted">Générez des documents commerciaux professionnels avec calcul exact en entiers (zéro erreur d'arrondi), gestion de la TVA et suivi multi-paiements.</p>
+            <ul class="check-list">
+              <li>Documents supportés : Facture, Devis, Bon de livraison et Note de crédit (avoir).</li>
+              <li>Numérotation automatique configurable par préfixe (ex. <code>FAC-2026-0001</code>).</li>
+              <li>Décrément automatique du stock dans une transaction SQL atomique à la validation.</li>
+              <li>Encaissements partiels ou complets ventilés sur Caisse, Banque ou Mobile Money.</li>
+            </ul>
+          </div>
+          <div class="ui-mockup">
+            <div class="ui-mockup-bar">
+              <span>Aperçu Facture PDF A4</span>
+              <span class="status-ok">Payée</span>
+            </div>
+            <div class="ui-mockup-body">
+              <div class="invoice-paper">
+                <div class="invoice-head">
+                  <div><strong>Prodige Distribution SARL</strong><br /><span class="muted">Kinshasa · RDC</span></div>
+                  <div style="text-align:right"><strong>FAC-2026-0006</strong><br /><span class="muted">Client : Éts. Mwamba</span></div>
+                </div>
+                <div class="mini-row"><span>2 × Ordinateur Portable Pro 14"</span><strong>2 300 000 FC</strong></div>
+                <div class="mini-row"><span>1 × Imprimante Thermique 80mm</span><strong>200 000 FC</strong></div>
+                <div style="display:flex;justify-content:space-between;margin-top:10px;font-weight:800;color:var(--brand)">
+                  <span>TOTAL TTC</span><span>2 500 000 FC</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="split-block">
+          <div>
+            <span class="pill-badge">03 · Stocks &amp; Approvisionnements</span>
+            <h2 style="margin:12px 0 8px">Inventaire permanent et Coût Moyen Pondéré (CMP)</h2>
+            <p class="muted">Connaissez exactement vos quantités disponibles et la valeur réelle de votre marchandise après chaque entrée fournisseur ou vente client.</p>
+            <ul class="check-list">
+              <li>Produits physiques et prestations de services sur une base unifiée.</li>
+              <li>Mouvements tracés : Entrée, Sortie, Ajustement et Inventaire physique.</li>
+              <li>Réception de bons d'achat recalculant automatiquement le CMP unitaire.</li>
+              <li>Alertes visuelles dès qu'un article passe sous son seuil de sécurité.</li>
+            </ul>
+          </div>
+          <div class="ui-mockup">
+            <div class="ui-mockup-bar"><span>État des stocks — CMP</span><span>78 % rempli</span></div>
+            <div class="ui-mockup-body">
+              <div class="mini-row" style="display:block">
+                <div style="display:flex;justify-content:space-between"><strong>Ordinateur Portable Pro 14"</strong><span class="status-ok">14 unités</span></div>
+                <div class="progress-track"><div class="progress-fill" style="width:82%"></div></div>
+              </div>
+              <div class="mini-row" style="display:block">
+                <div style="display:flex;justify-content:space-between"><strong>Imprimante Thermique 80mm</strong><span class="status-ok">22 unités</span></div>
+                <div class="progress-track"><div class="progress-fill" style="width:90%"></div></div>
+              </div>
+              <div class="mini-row" style="display:block">
+                <div style="display:flex;justify-content:space-between"><strong>Carton Papier A4 (5 rames)</strong><span class="status-warn">Stock bas · 3</span></div>
+                <div class="progress-track"><div class="progress-fill" style="width:22%;background:#B45309"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="split-block reverse">
+          <div>
+            <span class="pill-badge">04 · Trésorerie, Dépenses &amp; Rapports</span>
+            <h2 style="margin:12px 0 8px">Maîtrise de la caisse, des charges et des exports comptables</h2>
+            <p class="muted">Suivez vos comptes de trésorerie (Caisse Principale, Banque, Mobile Money), réalisez des virements internes et exportez vos journaux en CSV ou sauvegarde JSON.</p>
+            <ul class="check-list">
+              <li>Dépenses ponctuelles ou récurrentes (mensuelles/hebdomadaires) par catégorie.</li>
+              <li>Compte de résultat simplifié et calcul de TVA collectée sur la période.</li>
+              <li>Exports rapides CSV pour votre expert-comptable et sauvegarde JSON complète.</li>
+            </ul>
+          </div>
+          <div class="ui-mockup">
+            <div class="ui-mockup-bar"><span>Trésorerie multi-comptes</span><span>3 920 000 FC</span></div>
+            <div class="ui-mockup-body">
+              <div class="mini-row">
+                <strong style="display:flex;align-items:center;gap:8px">
+                  <svg class="inline-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>
+                  Caisse Principale
+                </strong>
+                <span>850 000 FC</span>
+              </div>
+              <div class="mini-row">
+                <strong style="display:flex;align-items:center;gap:8px">
+                  <svg class="inline-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/></svg>
+                  Compte Bancaire
+                </strong>
+                <span>2 450 000 FC</span>
+              </div>
+              <div class="mini-row">
+                <strong style="display:flex;align-items:center;gap:8px">
+                  <svg class="inline-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                  Mobile Money
+                </strong>
+                <span>620 000 FC</span>
+              </div>
+              <div class="mini-row"><strong>Export comptable</strong><span class="status-ok">CSV &amp; JSON prêts</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div class="pill-badge">Productivité Desktop</div>
+          <h2>Raccourcis clavier &amp; contrôle d'accès par rôle</h2>
+          <p class="muted">Accélérez le travail sur poste Windows tout en cloisonnant les permissions de vos collaborateurs.</p>
+        </div>
+        <div class="grid-2">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Rôle utilisateur</th><th>Permissions accordées</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Propriétaire</strong></td><td>Accès complet : paramètres, utilisateurs, licences MaishaPay et audit.</td></tr>
+                <tr><td><strong>Comptable</strong></td><td>Facturation, dépenses, achats, trésorerie, rapports et ajustements stock.</td></tr>
+                <tr><td><strong>Vendeur</strong></td><td>Création de factures, devis, encaissements et consultation du stock.</td></tr>
+                <tr><td><strong>Lecteur</strong></td><td>Consultation seule des tableaux de bord et rapports.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="card">
+            <h3>Raccourcis Windows intégrés</h3>
+            <p class="muted">Gagnez de précieuses secondes en caisse grâce aux raccourcis clavier natifs :</p>
+            <ul class="check-list">
+              <li><span class="kbd">Ctrl + N</span> Ouvrir rapidement le module Ventes / Nouvelle facture</li>
+              <li><span class="kbd">Ctrl + E</span> Ouvrir le module Dépenses / Nouvelle charge</li>
+              <li><span class="kbd">Verrouillage</span> Mise en veille sécurisée par code PIN après 1, 5 ou 15 min</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="brand-footer">
+    <div class="container footer-row">
+      <div class="footer-sig">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="8" width="4" height="12" rx="1"/><rect x="17" y="4" width="4" height="16" rx="1"/>
+        </svg>
+        <p>Votre partenaire pour une gestion financière intelligente</p>
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Accueil</a>
+        <a href="fonctionnalites.html">Fonctionnalités</a>
+        <a href="tarifs.html">Tarifs</a>
+        <a href="telechargements.html">Téléchargements</a>
+        <a href="apropos.html">À propos</a>
+        <a href="contact.html">Contact</a>
+      </div>
+    </div>
+  </footer>
+  <script src="js/main.js"></script>
+</body>
+</html>

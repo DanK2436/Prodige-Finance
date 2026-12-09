@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>À propos — Prodige Finance</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="diag-bg" aria-hidden="true"></div>
+  <div class="wave-motif" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container nav-row">
+      <a href="index.html" class="brand-lockup">
+        <svg width="40" height="40" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+          <path d="M36 92V28h34c18 0 30 10.5 30 25.5S88 79 70 79H52v13H36Z" fill="#042C24"/>
+          <path d="M52 64h16c9.5 0 15.5-4.5 15.5-10.5S77.5 43 68 43H52v21Z" fill="#FFFFFF"/>
+          <rect x="20" y="72" width="12" height="20" rx="3" fill="#5CB84C"/>
+          <rect x="36" y="58" width="12" height="34" rx="3" fill="#08852E"/>
+          <rect x="52" y="44" width="12" height="48" rx="3" fill="#046820"/>
+        </svg>
+        <span class="brand-divider"></span>
+        <span class="brand-words"><strong>PRODIGE</strong><span>FINANCE</span></span>
+      </a>
+      <nav class="main-nav">
+        <a href="index.html">Accueil</a>
+        <a href="fonctionnalites.html">Fonctionnalités</a>
+        <a href="tarifs.html">Tarifs</a>
+        <a href="telechargements.html">Téléchargements</a>
+        <a href="apropos.html" class="active">À propos</a>
+        <a href="contact.html">Contact</a>
+      </nav>
+      <div class="nav-actions">
+        <a href="telechargements.html" class="btn btn-outline">Télécharger →</a>
+        <button id="mobileMenuBtn" class="mobile-toggle" type="button">Menu ▾</button>
+      </div>
+    </div>
+    <div id="mobileNavDrawer" class="mobile-drawer">
+      <a href="index.html">Accueil</a>
+      <a href="fonctionnalites.html">Fonctionnalités</a>
+      <a href="tarifs.html">Tarifs</a>
+      <a href="telechargements.html">Téléchargements</a>
+      <a href="apropos.html">À propos</a>
+      <a href="contact.html">Contact</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-banner">
+      <div class="container">
+        <div class="pill-badge">Vision &amp; Ingénierie</div>
+        <h1>Donner aux entrepreneurs africains la maîtrise exacte de leurs chiffres</h1>
+        <p>Trop d'entreprises rentables perdent en trésorerie faute d'outils adaptés aux coupures réseau, aux paiements mobiles locaux et au travail multi-postes. Prodige Finance comble cet écart.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container grid-3">
+        <article class="card">
+          <h3>1. Architecture Offline-first</h3>
+          <p class="muted">Votre base SQLite locale reste la source de vérité quotidienne. Chaque facture, mouvement de stock ou dépense s'exécute en transaction atomique, puis rejoint la file de synchronisation cloud.</p>
+        </article>
+        <article class="card">
+          <h3>2. Expérience multi-plateforme</h3>
+          <p class="muted">Retrouvez exactement les mêmes fonctionnalités, calculs et rapports sur votre ordinateur Windows en caisse et sur votre smartphone Android en déplacement.</p>
+        </article>
+        <article class="card">
+          <h3>3. Zéro approximation comptable</h3>
+          <p class="muted">Tous les montants sont stockés en entiers dans la plus petite unité monétaire (`1 FC` pour CDF, centimes pour USD/EUR) afin d'éliminer définitivement les erreurs d'arrondi flottant.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div class="pill-badge">Engagements sécurité</div>
+          <h2>Protection de bout en bout de vos données financières</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Couche</th><th>Mesure appliquée</th><th>Bénéfice pour votre entreprise</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Code PIN &amp; Biométrie</strong></td><td>Hachage PBKDF2-HMAC-SHA256 (210 000 itérations + sel aléatoire) &amp; blocage progressif après 5 échecs</td><td>Personne ne peut accéder à votre caisse locale sans autorisation.</td></tr>
+              <tr><td><strong>Hébergement Cloud Sécurisé</strong></td><td>Isolation stricte des comptes et chiffrement des sauvegardes</td><td>Chaque entreprise accède uniquement à ses propres données et sauvegardes.</td></tr>
+              <tr><td><strong>Paiements MaishaPay</strong></td><td>Vérification serveur-à-serveur, contrôle montant/devise et idempotence</td><td>Aucune fraude possible ni double facturation sur un même paiement.</td></tr>
+              <tr><td><strong>Confirmations &amp; Reçus</strong></td><td>Envoi automatique d'un reçu officiel par e-mail après chaque activation</td><td>Traçabilité immédiate des abonnements et archivage de vos justificatifs.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="brand-footer">
+    <div class="container footer-row">
+      <div class="footer-sig">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="8" width="4" height="12" rx="1"/><rect x="17" y="4" width="4" height="16" rx="1"/>
+        </svg>
+        <p>Votre partenaire pour une gestion financière intelligente</p>
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Accueil</a>
+        <a href="fonctionnalites.html">Fonctionnalités</a>
+        <a href="tarifs.html">Tarifs</a>
+        <a href="telechargements.html">Téléchargements</a>
+        <a href="apropos.html">À propos</a>
+        <a href="contact.html">Contact</a>
+      </div>
+    </div>
+  </footer>
+  <script src="js/main.js"></script>
+</body>
+</html>
