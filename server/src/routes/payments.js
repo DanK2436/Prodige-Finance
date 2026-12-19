@@ -146,7 +146,9 @@ export function createPaymentsRouter(store, maishaPay) {
   router.all('/card-return', async (req, res) => {
     const reference = String(req.query.reference || req.body?.reference || req.body?.transactionReference || '').trim();
     const rawReturnTo = String(req.query.returnTo || '/tarifs.html');
-    const safeReturnTo = rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//') ? rawReturnTo : '/tarifs.html';
+    // Chemin interne uniquement : « //domaine » et « /\\domaine » mèneraient hors du site.
+    const safeReturnTo =
+      /^\/(?![\/\\])/.test(rawReturnTo) && !/[\\\s]/.test(rawReturnTo) ? rawReturnTo : '/tarifs.html';
 
     if (reference) {
       try {

@@ -198,10 +198,12 @@ class AdminApiClient {
     required int amountCents,
     String currency = 'CDF',
     String? accountName,
+    required String currentPassword,
   }) async {
     final res = await _dio.post<Map<String, dynamic>>(
       '/treasury/withdraw',
       data: {
+        'currentPassword': currentPassword,
         'provider': provider,
         'destination': destination,
         'amountCents': amountCents,

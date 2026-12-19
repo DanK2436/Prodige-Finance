@@ -63,36 +63,52 @@ export function validateBody(schema) {
   };
 }
 
+function bearerToken(req) {
+  const auth = req.headers.authorization || '';
+  return auth.startsWith('Bearer ') ? auth.slice(7) : null;
+}
+
+/**
+ * Utilisateur correspondant au jeton (Supabase, ou JWT local hors Supabase), sinon null.
+ * Hors Supabase uniquement, « demo-user:<id> » est accepté pour les essais locaux.
+ */
+export async function resolveUserFromToken(store, token) {
+  if (!token) return null;
+  if (!env.hasSupabase && token.startsWith('demo-user:')) {
+    return { id: token.slice('demo-user:'.length) };
+  }
+  try {
+    if (env.hasSupabase) {
+      const { data, error } = await store.client.auth.getUser(token);
+      if (error || !data?.user) return null;
+      return { id: data.user.id, email: data.user.email };
+    }
+    // HS256 uniquement : un jeton de licence (RS256) ne doit jamais servir de session utilisateur.
+    const decoded = jwt.verify(token, env.licenseJwtSecret, { algorithms: ['HS256'] });
+    return decoded?.sub ? { id: decoded.sub } : null;
+  } catch {
+    return null;
+  }
+}
+
 export function requireUserAuth(store) {
   return async (req, res, next) => {
-    const auth = req.headers.authorization || '';
-    const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
+    const token = bearerToken(req);
     if (!token) {
       return res.status(401).json({ error: 'Authentification requise' });
     }
+    const user = await resolveUserFromToken(store, token);
+    if (!user) return res.status(401).json({ error: 'Session expirée ou invalide' });
+    req.user = user;
+    return next();
+  };
+}
 
-    // En mode local démo, permet de tester avec "demo-token:<userId>" ou un JWT valide
-    if (!env.hasSupabase && token.startsWith('demo-user:')) {
-      const userId = token.slice('demo-user:'.length);
-      req.user = { id: userId };
-      return next();
-    }
-
-    try {
-      if (env.hasSupabase) {
-        const { data, error } = await store.client.auth.getUser(token);
-        if (error || !data?.user) return res.status(401).json({ error: 'Jeton invalide' });
-        req.user = { id: data.user.id, email: data.user.email };
-        return next();
-      }
-
-      // HS256 uniquement : un jeton de licence (RS256) ne doit jamais servir de session utilisateur.
-      const decoded = jwt.verify(token, env.licenseJwtSecret, { algorithms: ['HS256'] });
-      req.user = { id: decoded.sub };
-      return next();
-    } catch {
-      return res.status(401).json({ error: 'Session expirée ou invalide' });
-    }
+/** Comme requireUserAuth, mais laisse passer les requêtes anonymes (req.user = null). */
+export function optionalUserAuth(store) {
+  return async (req, _res, next) => {
+    req.user = await resolveUserFromToken(store, bearerToken(req));
+    return next();
   };
 }
 

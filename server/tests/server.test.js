@@ -417,10 +417,21 @@ describe('Prodige Finance Server — MaishaPay, Brevo, Analytics & Admin OTP', (
     const tr = await trRes.json();
     assert.ok(tr.byCurrency.CDF.availableCents >= 50000);
 
+    // Sans mot de passe correct : refusé
+    const denied = await fetch(`${baseUrl}/api/admin/treasury/withdraw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        provider: 'AIRTEL', destination: '0991112233', amountCents: 25000, currency: 'CDF', currentPassword: 'faux',
+      }),
+    });
+    assert.equal(denied.status, 403);
+
     const wdRes = await fetch(`${baseUrl}/api/admin/treasury/withdraw`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({
+        currentPassword: 'ProdigeFin2026',
         provider: 'AIRTEL',
         destination: '0991112233',
         accountName: 'Prodige Finance',

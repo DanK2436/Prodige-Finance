@@ -281,6 +281,43 @@ class _AdminTreasuryTabState extends State<AdminTreasuryTab> {
     super.dispose();
   }
 
+  Future<String?> _confirmWithdrawal(int amount) {
+    final ctrl = TextEditingController();
+    final amountText = '${NumberFormat.decimalPattern('fr_FR').format(amount)} $_currency';
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Confirmer le retrait'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Montant : $amountText'),
+            Text('Via : $_provider'),
+            Text('Vers : ${_destCtrl.text.trim()}'),
+            const SizedBox(height: 12),
+            const Text('Ce transfert ne peut pas être annulé depuis la console.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              obscureText: true,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Mot de passe administrateur'),
+              onSubmitted: (v) => Navigator.pop(ctx, v.isEmpty ? null : v),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.isEmpty ? null : ctrl.text),
+            child: const Text('Confirmer le retrait'),
+          ),
+        ],
+      ),
+    ).whenComplete(ctrl.dispose);
+  }
+
   Future<void> _submitWithdrawal() async {
     final rawAmount = int.tryParse(_amountCtrl.text.trim()) ?? 0;
     if (rawAmount <= 0 || _destCtrl.text.trim().length < 4) {
@@ -290,6 +327,10 @@ class _AdminTreasuryTabState extends State<AdminTreasuryTab> {
       });
       return;
     }
+
+    // Confirmation explicite + mot de passe : un retrait envoie de l'argent réel.
+    final password = await _confirmWithdrawal(rawAmount);
+    if (password == null) return;
 
     setState(() {
       _submitting = true;
@@ -302,6 +343,7 @@ class _AdminTreasuryTabState extends State<AdminTreasuryTab> {
         amountCents: rawAmount,
         currency: _currency,
         accountName: _nameCtrl.text.trim(),
+        currentPassword: password,
       );
       _amountCtrl.clear();
       if (!mounted) return;

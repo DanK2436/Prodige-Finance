@@ -59,6 +59,8 @@ const withdrawSchema = z.object({
   accountName: z.string().optional(),
   amountCents: z.number().int().min(1),
   currency: z.string().min(3).max(4).default('CDF'),
+  // Ré-authentification obligatoire avant tout décaissement.
+  currentPassword: z.string().min(1, 'Mot de passe actuel requis pour un retrait'),
 });
 
 function maskEmail(email) {
@@ -626,9 +628,27 @@ export function createAdminRouter(store, brevoService, maishaPay = null) {
       if (!maishaPay) {
         return res.status(503).json({ error: 'Service de décaissement indisponible' });
       }
+      const { currentPassword, ...withdrawal } = req.validatedBody;
+      if (!(await store.verifyAdminPassword(currentPassword))) {
+        await store.appendAudit({
+          adminId: req.admin.sub,
+          action: 'admin_withdrawal_denied',
+          target: withdrawal.destination,
+          details: { reason: 'bad_password', amountCents: withdrawal.amountCents },
+          ipAddress: req.ip,
+        });
+        return res.status(403).json({ error: 'Mot de passe incorrect : retrait annulé.', code: 'CURRENT_PASSWORD_REQUIRED' });
+      }
+      const cfg = await store.getAdminConfig();
+      if (env.nodeEnv === 'production' && !cfg.otp_enabled) {
+        return res.status(403).json({
+          error: 'Activez l\'authentification OTP (Paramètres OTP) avant d\'effectuer des retraits.',
+          code: 'OTP_REQUIRED_FOR_WITHDRAWAL',
+        });
+      }
       const result = await maishaPay.initiateAdminWithdrawal({
         adminEmail: req.admin.email,
-        ...req.validatedBody,
+        ...withdrawal,
       });
       return res.status(201).json(result);
     } catch (e) {
