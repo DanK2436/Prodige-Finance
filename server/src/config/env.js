@@ -62,14 +62,24 @@ function loadApiEnvFile() {
 
 const apiEnv = loadApiEnvFile();
 
-/** Accepte une clé PEM brute, avec des "\\n" échappés, ou encodée en base64. */
+/**
+ * Accepte une clé privée en PEM brut, PEM avec des "\\n" échappés, PEM encodé en base64,
+ * ou DER PKCS#8 en base64 sans en-têtes (forme la plus courte : utile car Netlify limite
+ * l'ensemble des variables d'environnement d'une fonction à 4 Ko).
+ */
 export function normalizePem(raw) {
   const val = String(raw || '').trim();
   if (!val) return '';
   if (val.includes('-----BEGIN')) return val.replace(/\\n/g, '\n');
   try {
-    const decoded = Buffer.from(val, 'base64').toString('utf8');
+    const bytes = Buffer.from(val, 'base64');
+    const decoded = bytes.toString('utf8');
     if (decoded.includes('-----BEGIN')) return decoded.trim();
+    // DER : séquence ASN.1 (0x30) d'au moins quelques centaines d'octets
+    if (bytes.length > 300 && bytes[0] === 0x30) {
+      const body = bytes.toString('base64').match(/.{1,64}/g).join('\n');
+      return `-----BEGIN PRIVATE KEY-----\n${body}\n-----END PRIVATE KEY-----`;
+    }
   } catch {
     // ignore
   }

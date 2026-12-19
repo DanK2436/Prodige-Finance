@@ -12,9 +12,10 @@ Ce document complète le **Lot 8** du plan de livraison (`Lot1_Documentation/lot
    - [`supabase/002_seed_plans.sql`](./supabase/002_seed_plans.sql)
    - [`supabase/003_treasury_withdrawals.sql`](./supabase/003_treasury_withdrawals.sql)
    - [`supabase/004_trial_devices.sql`](./supabase/004_trial_devices.sql) — essai gratuit unique par appareil (**obligatoire** : sans cette table, la vérification de licence échoue pour les comptes en essai)
+   - [`supabase/005_admin_settings_and_hardening.sql`](./supabase/005_admin_settings_and_hardening.sql) — configuration de la console admin stockée en base (**obligatoire** sur Netlify, sinon la connexion admin échoue), profils clients protégés (un client ne peut plus modifier son statut), recherche de compte par e-mail pour le paiement public
 3. Vérifier dans **Authentication → Policies** que RLS est actif sur toutes les tables (`profiles`, `plans`, `licenses`, `devices`, `payments`, `admin_users`, `admin_audit`, `backups`).
 4. Créer le bucket Storage **privé** `backups` avec règle : `bucket_id = 'backups' AND (storage.foldername(name))[1] = auth.uid()::text`.
-5. Créer le premier super-administrateur dans `auth.users`, puis l'insérer dans `public.admin_users`.
+5. Console admin : rien à créer à la main. À la première connexion, l'identifiant est `DEFAULT_ADMIN_EMAIL` et le mot de passe `DEFAULT_ADMIN_PASSWORD`. Ensuite, dans l'app admin → **Paramètres OTP** : activez l'OTP, puis changez le mot de passe (carte « Mot de passe administrateur »). Les retraits de trésorerie exigent l'OTP activé et le mot de passe à chaque opération ; la console se verrouille 15 min après 5 échecs de connexion.
 
 ---
 
@@ -29,19 +30,21 @@ Ce document complète le **Lot 8** du plan de livraison (`Lot1_Documentation/lot
 | Variable | Valeur |
 |---|---|
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY` | Projet Supabase (obligatoire : pas de stockage local sur Netlify) |
-| `LICENSE_JWT_PRIVATE_KEY` | Ligne correspondante de `packaging/keystore/CREDENTIALS.txt` |
+| `LICENSE_JWT_PRIVATE_KEY` | Ligne correspondante de `packaging/keystore/CREDENTIALS.txt` (forme courte DER base64, ~1,6 Ko) |
 | `LICENSE_JWT_SECRET`, `ADMIN_JWT_SECRET` | Deux secrets aléatoires distincts ≥ 32 octets |
 | `DEFAULT_ADMIN_PASSWORD` | ≥ 12 caractères |
-| `MAISHAPAY_PUBLIC_KEY`, `MAISHAPAY_SECRET_KEY`, `MAISHAPAY_WEBHOOK_SECRET` | Compte MaishaPay ; `MAISHAPAY_SANDBOX=false` en réel |
-| `BREVO_API_KEY` | E-mails (OTP admin, reçus) |
+| `MAISHAPAY_PUBLIC_KEY`, `MAISHAPAY_SECRET_KEY` | Clés MaishaPay réelles ; `MAISHAPAY_SANDBOX=false` en réel |
+| `MAISHAPAY_WEBHOOK_SECRET` | Facultatif avec des clés réelles : chaque paiement est de toute façon revérifié auprès de l'API MaishaPay (statut, montant, devise, référence). Obligatoire en sandbox. |
+| `BREVO_API_KEY` | E-mails (OTP admin, reçus, formulaire de contact) |
+| `CONTACT_INBOX_EMAIL` | Boîte qui reçoit les messages du formulaire de contact (sinon : adresse OTP de l'admin) |
 | `PUBLIC_BASE_URL` | `https://prodigefinance.netlify.app` |
 | `CORS_ORIGIN` | `https://prodigefinance.netlify.app` (ajouter `,https://dank2436.github.io` si le site GitHub Pages est conservé) |
 
 `NODE_ENV` vaut `production` par défaut dans la fonction. Tant qu'une variable obligatoire manque, l'API répond **503** et la liste des manques apparaît dans les logs de la fonction (Netlify → Logs → Functions → `api`).
 
-Webhook MaishaPay à déclarer : `https://prodigefinance.netlify.app/api/webhooks/maishapay`.
+Webhook MaishaPay à déclarer : `https://prodigefinance.netlify.app/api/webhooks/maishapay` (GET ou POST acceptés). Les URL de retour envoyées à MaishaPay sont construites à partir de `PUBLIC_BASE_URL`, jamais de l'adresse de la requête.
 
-> La clé `LICENSE_JWT_PRIVATE_KEY` (≈ 2,3 Ko en base64) compte dans la limite de 4 Ko de variables d'environnement des fonctions AWS Lambda utilisées par Netlify. Évitez d'ajouter des variables inutiles.
+> Netlify limite à 4 Ko l'ensemble des variables d'environnement d'une fonction. Utilisez la forme courte de `LICENSE_JWT_PRIVATE_KEY` (DER base64) et n'ajoutez pas de variables inutiles.
 
 ---
 

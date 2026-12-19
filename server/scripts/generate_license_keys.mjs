@@ -21,8 +21,10 @@ const jwk = publicKey.export({ format: 'jwk' });
 
 console.log(`Clé privée écrite dans : ${outFile}`);
 console.log('');
-console.log('Serveur (.env) — sur une seule ligne, encodée en base64 :');
-console.log(`LICENSE_JWT_PRIVATE_KEY=${Buffer.from(pem).toString('base64')}`);
+// Forme la plus courte (DER base64, ~1,6 Ko) : Netlify limite les variables d'une fonction à 4 Ko.
+const der = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
+console.log('Serveur (.env ou variables Netlify) — une seule ligne :');
+console.log(`LICENSE_JWT_PRIVATE_KEY=${der}`);
 console.log('');
 console.log('Secrets GitHub pour les builds de l\'app (publics, non sensibles) :');
 console.log(`LICENSE_PUBLIC_KEY_N=${jwk.n}`);
