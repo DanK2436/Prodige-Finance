@@ -1,44 +1,44 @@
 {
-  "version": "v1.0.9",
-  "generatedAt": "2026-12-19T23:25:42.426Z",
+  "version": "v1.0.11",
+  "generatedAt": "2026-12-19T23:41:10.803Z",
   "source": "github-actions",
-  "commit": "153c93eb1f90767615d5de01f3278dc979807842",
+  "commit": "e4ddb9748c58178f5b0e427681c0f04a12d4f1ee",
   "artifacts": {
     "clientWindows": {
       "label": "Installateur Windows (64-bit .exe)",
       "fileName": "ProdigeFinance-Client-Setup.exe",
-      "downloadUrl": "https://github.com/DanK2436/Prodige-Finance/releases/download/v1.0.9/ProdigeFinance-Client-Setup.exe",
+      "downloadUrl": "https://github.com/DanK2436/Prodige-Finance/releases/download/v1.0.11/ProdigeFinance-Client-Setup.exe",
       "platform": "Windows 10 / 11",
       "available": true,
-      "sizeBytes": 14591277,
-      "sha256": "2286fedbf1b136c4e5e432c5958d731d39273829b38fa344306b9538537fe6f8"
+      "sizeBytes": 14595172,
+      "sha256": "162cf6d8cd8a045c3cac91dbffc6d35b9827f7eca9df7e153816d89971e8b1ce"
     },
     "clientAndroid": {
       "label": "Application Mobile Android (.apk)",
       "fileName": "ProdigeFinance-Client.apk",
-      "downloadUrl": "https://github.com/DanK2436/Prodige-Finance/releases/download/v1.0.9/ProdigeFinance-Client.apk",
+      "downloadUrl": "https://github.com/DanK2436/Prodige-Finance/releases/download/v1.0.11/ProdigeFinance-Client.apk",
       "platform": "Android 8.0+",
       "available": true,
-      "sizeBytes": 62406255,
-      "sha256": "bc619b4117fbd3335919f830bbacfdab8635d6894fbd1dc5a8c7af6362193902"
+      "sizeBytes": 62438895,
+      "sha256": "6edd497556a78d5addc7ad053d8af0c7dcd8cbbc2add8f24cd4a53fdfe03e79c"
     },
     "adminWindows": {
       "label": "Installateur Admin Windows (.exe)",
       "fileName": "ProdigeFinance-Admin-Setup.exe",
-      "downloadUrl": "https://github.com/DanK2436/Prodige-Finance/releases/download/v1.0.9/ProdigeFinance-Admin-Setup.exe",
+      "downloadUrl": "https://github.com/DanK2436/Prodige-Finance/releases/download/v1.0.11/ProdigeFinance-Admin-Setup.exe",
       "platform": "Windows 10 / 11 (Admin)",
       "available": true,
-      "sizeBytes": 11218756,
-      "sha256": "523ebaefeef94480119beb891d7cdfe84a19713fdfffc5736f00057c44f0c094"
+      "sizeBytes": 11218335,
+      "sha256": "bd817b65796e4e926cd125eaa6611ab99ebbb1d374af3a7e94b221b5152a2e28"
     },
     "adminAndroid": {
       "label": "Application Mobile Admin (.apk)",
       "fileName": "ProdigeFinance-Admin.apk",
-      "downloadUrl": "https://github.com/DanK2436/Prodige-Finance/releases/download/v1.0.9/ProdigeFinance-Admin.apk",
+      "downloadUrl": "https://github.com/DanK2436/Prodige-Finance/releases/download/v1.0.11/ProdigeFinance-Admin.apk",
       "platform": "Android 8.0+ (Admin)",
       "available": true,
       "sizeBytes": 50703740,
-      "sha256": "fc1bfb8f4ac22f81332aa2980f00db446474da7836504d6de652a41eee379b39"
+      "sha256": "6399d5020e5ff70f5dd21a60dbb41302e97a1adc4ca90b340712926b981f7b5a"
     }
   }
 }
