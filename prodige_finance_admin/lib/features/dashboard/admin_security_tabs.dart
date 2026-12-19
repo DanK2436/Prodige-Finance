@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -234,6 +235,139 @@ class _AdminAuditTabState extends State<AdminAuditTab> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Message lisible à partir d'une erreur d'API (champ « error » renvoyé par le serveur).
+String adminErrorMessage(Object e, {String fallback = 'Action impossible.'}) {
+  if (e is DioException) {
+    final data = e.response?.data;
+    if (data is Map && data['error'] is String) return data['error'] as String;
+    if (e.response == null) return 'Serveur injoignable. Vérifiez votre connexion.';
+  }
+  return fallback;
+}
+
+/// Changement du mot de passe administrateur (le mot de passe actuel est exigé par le serveur).
+class AdminPasswordCard extends StatefulWidget {
+  const AdminPasswordCard({super.key, required this.api});
+  final AdminApiClient api;
+
+  @override
+  State<AdminPasswordCard> createState() => _AdminPasswordCardState();
+}
+
+class _AdminPasswordCardState extends State<AdminPasswordCard> {
+  final _formKey = GlobalKey<FormState>();
+  final _current = TextEditingController();
+  final _next = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _saving = false;
+  String? _message;
+  bool _success = false;
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _next.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _message = null;
+    });
+    try {
+      await widget.api.updateSettings(currentPassword: _current.text, password: _next.text);
+      _current.clear();
+      _next.clear();
+      _confirm.clear();
+      setState(() {
+        _success = true;
+        _message = 'Mot de passe modifié. Utilisez-le dès votre prochaine connexion.';
+      });
+    } catch (e) {
+      setState(() {
+        _success = false;
+        _message = adminErrorMessage(e, fallback: 'Modification impossible.');
+      });
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: theme.colorScheme.outline),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Mot de passe administrateur', style: theme.textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text(
+                'Remplacez le mot de passe initial dès la première connexion. 12 caractères minimum.',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _current,
+                obscureText: true,
+                autofillHints: const [AutofillHints.password],
+                decoration: const InputDecoration(labelText: 'Mot de passe actuel'),
+                validator: (v) => (v == null || v.isEmpty) ? 'Saisissez le mot de passe actuel' : null,
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _next,
+                obscureText: true,
+                autofillHints: const [AutofillHints.newPassword],
+                decoration: const InputDecoration(labelText: 'Nouveau mot de passe'),
+                validator: (v) {
+                  if (v == null || v.length < 12) return '12 caractères minimum';
+                  if (v == _current.text) return 'Choisissez un mot de passe différent de l\'actuel';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _confirm,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Confirmer le nouveau mot de passe'),
+                validator: (v) => v != _next.text ? 'Les deux mots de passe ne correspondent pas' : null,
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _saving ? null : _submit,
+                child: Text(_saving ? 'Enregistrement…' : 'Changer le mot de passe'),
+              ),
+              if (_message != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _message!,
+                  style: TextStyle(
+                    color: _success ? theme.colorScheme.primary : theme.colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

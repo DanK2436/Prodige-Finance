@@ -130,10 +130,20 @@ class AdminApiClient {
     return res.data ?? {};
   }
 
-  Future<Map<String, dynamic>> updateSettings({String? email, String? otpChannel, bool? otpEnabled}) async {
+  /// [currentPassword] est exigé par le serveur pour changer l'e-mail, le mot de passe
+  /// ou désactiver l'OTP.
+  Future<Map<String, dynamic>> updateSettings({
+    String? email,
+    String? otpChannel,
+    bool? otpEnabled,
+    String? password,
+    String? currentPassword,
+  }) async {
     final res = await _dio.put<Map<String, dynamic>>(
       '/settings',
       data: {
+        if (currentPassword != null) 'currentPassword': currentPassword,
+        if (password != null) 'password': password,
         if (email != null) 'email': email,
         if (otpChannel != null) 'otpChannel': otpChannel,
         if (otpEnabled != null) 'otpEnabled': otpEnabled,

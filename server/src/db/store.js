@@ -22,6 +22,113 @@ function verifyPassword(password, storedHash) {
   return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
+/** Configuration admin de départ (mot de passe = DEFAULT_ADMIN_PASSWORD, OTP désactivé). */
+function createInitialAdminConfig() {
+  return {
+    otp_enabled: false,
+    email: env.defaultAdminEmail.trim().toLowerCase(),
+    otp_email: env.defaultAdminEmail.trim().toLowerCase(),
+    password_hash: hashPassword(env.defaultAdminPassword),
+    otp_channel: 'email', // 'email' | 'totp' | 'both'
+    totp_secret: '',
+    pending_otp_setup: null,
+    failed_login_count: 0,
+    locked_until: null,
+    updated_at: null,
+  };
+}
+
+// Verrouillage de la console admin après échecs répétés (mot de passe ou OTP).
+export const ADMIN_MAX_FAILED_LOGINS = 5;
+export const ADMIN_LOCK_MINUTES = 15;
+
+/**
+ * Méthodes de configuration admin communes aux deux stockages. Chaque stockage
+ * fournit getAdminConfig() et patchAdminConfig(mutator) ; tout le reste est partagé,
+ * pour que le comportement soit identique en local et sur Supabase.
+ */
+const adminConfigMethods = {
+  async prepareOtpSettings({ otpEmail, otpChannel }) {
+    let result;
+    await this.patchAdminConfig((cfg) => {
+      const totpSecret = cfg.totp_secret || generateBase32Secret();
+      const targetOtpEmail = (otpEmail || cfg.otp_email || cfg.email).trim().toLowerCase();
+      cfg.pending_otp_setup = {
+        otp_email: targetOtpEmail,
+        otp_channel: otpChannel,
+        totp_secret: totpSecret,
+        created_at: new Date().toISOString(),
+      };
+      result = {
+        email: cfg.email,
+        otpEmail: targetOtpEmail,
+        otpChannel,
+        totpSecret,
+        otpauthUri: `otpauth://totp/Prodige%20Finance:${encodeURIComponent(targetOtpEmail)}?secret=${totpSecret}&issuer=Prodige%20Finance`,
+      };
+    });
+    return result;
+  },
+
+  async confirmOtpSettings() {
+    const current = await this.getAdminConfig();
+    if (!current.pending_otp_setup) return null;
+    return this.patchAdminConfig((cfg) => {
+      const pending = cfg.pending_otp_setup;
+      cfg.otp_enabled = true;
+      cfg.otp_email = pending.otp_email;
+      cfg.otp_channel = pending.otp_channel;
+      cfg.totp_secret = pending.totp_secret;
+      cfg.pending_otp_setup = null;
+    });
+  },
+
+  async updateAdminSettings({ email, otpEmail, password, otpChannel, otpEnabled, regenerateTotp = false }) {
+    return this.patchAdminConfig((cfg) => {
+      if (email) cfg.email = email.trim().toLowerCase();
+      if (otpEmail) cfg.otp_email = otpEmail.trim().toLowerCase();
+      if (password) cfg.password_hash = hashPassword(password);
+      if (otpChannel) cfg.otp_channel = otpChannel;
+      if (typeof otpEnabled === 'boolean') cfg.otp_enabled = otpEnabled;
+      if (regenerateTotp || ((otpChannel === 'totp' || otpChannel === 'both') && !cfg.totp_secret)) {
+        cfg.totp_secret = generateBase32Secret();
+      }
+    });
+  },
+
+  async verifyAdminPassword(password) {
+    const cfg = await this.getAdminConfig();
+    return verifyPassword(password, cfg.password_hash);
+  },
+
+  /** Date de fin de verrouillage si la console est verrouillée, sinon null. */
+  async getAdminLock() {
+    const cfg = await this.getAdminConfig();
+    const until = cfg.locked_until ? new Date(cfg.locked_until) : null;
+    return until && until > new Date() ? until : null;
+  },
+
+  /** Enregistre un échec ; verrouille après ADMIN_MAX_FAILED_LOGINS échecs consécutifs. */
+  async registerAdminLoginFailure() {
+    return this.patchAdminConfig((cfg) => {
+      cfg.failed_login_count = (cfg.failed_login_count || 0) + 1;
+      if (cfg.failed_login_count >= ADMIN_MAX_FAILED_LOGINS) {
+        cfg.locked_until = new Date(Date.now() + ADMIN_LOCK_MINUTES * 60_000).toISOString();
+        cfg.failed_login_count = 0;
+      }
+    });
+  },
+
+  async resetAdminLoginFailures() {
+    const cfg = await this.getAdminConfig();
+    if (!cfg.failed_login_count && !cfg.locked_until) return cfg;
+    return this.patchAdminConfig((c) => {
+      c.failed_login_count = 0;
+      c.locked_until = null;
+    });
+  },
+};
+
 function hashOtp(code) {
   return crypto.createHash('sha256').update(String(code)).digest('hex');
 }
@@ -178,16 +285,7 @@ function createInitialLocalState() {
         created_at: subDays(0),
       },
     ],
-    admin_config: {
-      otp_enabled: false,
-      email: env.defaultAdminEmail.trim().toLowerCase(),
-      otp_email: env.defaultAdminEmail.trim().toLowerCase(),
-      password_hash: hashPassword(env.defaultAdminPassword),
-      otp_channel: 'email', // 'email' | 'totp' | 'both'
-      totp_secret: '',
-      pending_otp_setup: null,
-      updated_at: null,
-    },
+    admin_config: createInitialAdminConfig(),
     admin_otp_codes: [],
     admin_withdrawals: [],
     trial_devices: [],
@@ -204,7 +302,7 @@ function createInitialLocalState() {
   };
 }
 
-class LocalStore {
+export class LocalStore {
   constructor(persistToDisk = true) {
     this.persistToDisk = persistToDisk;
     this.state = this._load();
@@ -548,60 +646,18 @@ class LocalStore {
 
   // ---- Paramétrage & OTP Admin (activé depuis les paramètres après 1ère connexion) ----
   async getAdminConfig() {
-    return this.state.admin_config;
-  }
-
-  async prepareOtpSettings({ otpEmail, otpChannel }) {
     const cfg = this.state.admin_config;
-    const totpSecret = cfg.totp_secret || generateBase32Secret();
-    const targetOtpEmail = (otpEmail || cfg.otp_email || cfg.email).trim().toLowerCase();
-    cfg.pending_otp_setup = {
-      otp_email: targetOtpEmail,
-      otp_channel: otpChannel,
-      totp_secret: totpSecret,
-      created_at: new Date().toISOString(),
-    };
-    this._save();
-    return {
-      email: cfg.email,
-      otpEmail: targetOtpEmail,
-      otpChannel,
-      totpSecret,
-      otpauthUri: `otpauth://totp/Prodige%20Finance:${encodeURIComponent(targetOtpEmail)}?secret=${totpSecret}&issuer=Prodige%20Finance`,
-    };
-  }
-
-  async confirmOtpSettings() {
-    const cfg = this.state.admin_config;
-    const p = cfg.pending_otp_setup;
-    if (!p) return null;
-    cfg.otp_enabled = true;
-    cfg.otp_email = p.otp_email;
-    cfg.otp_channel = p.otp_channel;
-    cfg.totp_secret = p.totp_secret;
-    cfg.pending_otp_setup = null;
-    cfg.updated_at = new Date().toISOString();
-    this._save();
+    if (cfg.failed_login_count === undefined) cfg.failed_login_count = 0;
+    if (cfg.locked_until === undefined) cfg.locked_until = null;
     return cfg;
   }
 
-  async updateAdminSettings({ email, otpEmail, password, otpChannel, otpEnabled, regenerateTotp = false }) {
+  async patchAdminConfig(mutator) {
     const cfg = this.state.admin_config;
-    if (email) cfg.email = email.trim().toLowerCase();
-    if (otpEmail) cfg.otp_email = otpEmail.trim().toLowerCase();
-    if (password) cfg.password_hash = hashPassword(password);
-    if (otpChannel) cfg.otp_channel = otpChannel;
-    if (typeof otpEnabled === 'boolean') cfg.otp_enabled = otpEnabled;
-    if (regenerateTotp || ((otpChannel === 'totp' || otpChannel === 'both') && !cfg.totp_secret)) {
-      cfg.totp_secret = generateBase32Secret();
-    }
+    mutator(cfg);
     cfg.updated_at = new Date().toISOString();
     this._save();
     return cfg;
-  }
-
-  verifyAdminPassword(password) {
-    return verifyPassword(password, this.state.admin_config.password_hash);
   }
 
   async issueEmailOtp(email, ttlMinutes = 10) {
@@ -734,13 +790,11 @@ class LocalStore {
   }
 }
 
-class SupabaseStore {
+export class SupabaseStore {
   constructor(url, serviceRoleKey) {
     this.client = createClient(url, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    // Cache léger de config admin synchronisé avec Supabase (admin_users + admin_otp_codes)
-    this.localAdminFallback = new LocalStore(true);
   }
 
   async listPlans() {
@@ -1145,37 +1199,67 @@ class SupabaseStore {
     };
   }
 
-  getAdminConfig() {
-    return this.localAdminFallback.getAdminConfig();
+  // Configuration admin : ligne unique de public.admin_settings (migration 005).
+  async getAdminConfig() {
+    const { data, error } = await this.client.from('admin_settings').select('config').eq('id', 1).maybeSingle();
+    if (error) throw error;
+    if (data?.config) return { failed_login_count: 0, locked_until: null, ...data.config };
+    // Première utilisation : création de la configuration par défaut (une seule fois).
+    const { error: insertError } = await this.client
+      .from('admin_settings')
+      .upsert({ id: 1, config: createInitialAdminConfig() }, { onConflict: 'id', ignoreDuplicates: true });
+    if (insertError) throw insertError;
+    const again = await this.client.from('admin_settings').select('config').eq('id', 1).single();
+    if (again.error) throw again.error;
+    return again.data.config;
   }
-  prepareOtpSettings(args) {
-    return this.localAdminFallback.prepareOtpSettings(args);
+
+  async patchAdminConfig(mutator) {
+    const cfg = await this.getAdminConfig();
+    mutator(cfg);
+    cfg.updated_at = new Date().toISOString();
+    const { error } = await this.client
+      .from('admin_settings')
+      .upsert({ id: 1, config: cfg, updated_at: cfg.updated_at }, { onConflict: 'id' });
+    if (error) throw error;
+    return cfg;
   }
-  confirmOtpSettings() {
-    return this.localAdminFallback.confirmOtpSettings();
-  }
-  updateAdminSettings(args) {
-    return this.localAdminFallback.updateAdminSettings(args);
-  }
-  verifyAdminPassword(password) {
-    return this.localAdminFallback.verifyAdminPassword(password);
-  }
+
   async issueEmailOtp(email, ttlMinutes = 10) {
-    const code = await this.localAdminFallback.issueEmailOtp(email, ttlMinutes);
-    try {
-      await this.client.from('admin_otp_codes').insert({
-        email: email.trim().toLowerCase(),
-        code_hash: hashOtp(code),
-        channel: 'email',
-        expires_at: new Date(Date.now() + ttlMinutes * 60_000).toISOString(),
-      });
-    } catch {
-      // Ne pas bloquer si la table distante n'est pas encore migrée
-    }
+    const code = String(crypto.randomInt(100000, 999999));
+    const { error } = await this.client.from('admin_otp_codes').insert({
+      email: email.trim().toLowerCase(),
+      code_hash: hashOtp(code),
+      channel: 'email',
+      expires_at: new Date(Date.now() + ttlMinutes * 60_000).toISOString(),
+    });
+    if (error) throw error;
     return code;
   }
-  verifyEmailOtp(email, code) {
-    return this.localAdminFallback.verifyEmailOtp(email, code);
+
+  async verifyEmailOtp(email, code) {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanCode = String(code || '').trim();
+    const { data: latest, error } = await this.client
+      .from('admin_otp_codes')
+      .select('*')
+      .eq('email', cleanEmail)
+      .is('used_at', null)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    if (!latest) return { ok: false, reason: 'NO_OTP_PENDING' };
+    if (new Date(latest.expires_at) < new Date()) return { ok: false, reason: 'OTP_EXPIRED' };
+    if (latest.attempts >= 5) return { ok: false, reason: 'TOO_MANY_ATTEMPTS' };
+
+    const match = hashOtp(cleanCode) === latest.code_hash;
+    const patch = match
+      ? { attempts: latest.attempts + 1, used_at: new Date().toISOString() }
+      : { attempts: latest.attempts + 1 };
+    const { error: updateError } = await this.client.from('admin_otp_codes').update(patch).eq('id', latest.id);
+    if (updateError) throw updateError;
+    return match ? { ok: true } : { ok: false, reason: 'INVALID_OTP' };
   }
 
   async appendAudit({ adminId, action, target, details = {}, ipAddress = null }) {
@@ -1199,42 +1283,34 @@ class SupabaseStore {
   }
 
   async createWithdrawal(args) {
-    try {
-      const { data, error } = await this.client
-        .from('admin_withdrawals')
-        .insert({
-          admin_email: args.adminEmail,
-          provider: args.provider,
-          channel: args.channel,
-          destination: args.destination,
-          account_name: args.accountName || '',
-          amount_cents: Number(args.amountCents),
-          currency: String(args.currency || 'CDF').toUpperCase(),
-          status: args.status || 'completed',
-          provider_reference: args.providerReference,
-          raw_response: args.rawResponse || null,
-          completed_at: args.status === 'completed' ? new Date().toISOString() : null,
-        })
-        .select()
-        .single();
-      if (!error && data) return data;
-    } catch {
-      // Fallback local si table non encore migrée sur Supabase
-    }
-    return this.localAdminFallback.createWithdrawal(args);
+    const { data, error } = await this.client
+      .from('admin_withdrawals')
+      .insert({
+        admin_email: args.adminEmail,
+        provider: args.provider,
+        channel: args.channel,
+        destination: args.destination,
+        account_name: args.accountName || '',
+        amount_cents: Number(args.amountCents),
+        currency: String(args.currency || 'CDF').toUpperCase(),
+        status: args.status || 'completed',
+        provider_reference: args.providerReference,
+        raw_response: args.rawResponse || null,
+        completed_at: args.status === 'completed' ? new Date().toISOString() : null,
+      })
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
   }
 
   async listWithdrawals() {
-    try {
-      const { data, error } = await this.client
-        .from('admin_withdrawals')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (!error && data) return data;
-    } catch {
-      // Fallback local
-    }
-    return this.localAdminFallback.listWithdrawals();
+    const { data, error } = await this.client
+      .from('admin_withdrawals')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return data || [];
   }
 
   async getTreasurySummary() {
@@ -1273,6 +1349,9 @@ class SupabaseStore {
     };
   }
 }
+
+Object.assign(LocalStore.prototype, adminConfigMethods);
+Object.assign(SupabaseStore.prototype, adminConfigMethods);
 
 // Netlify Functions / Lambda : système de fichiers en lecture seule, pas de persistance locale.
 const SERVERLESS = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/admin_api_client.dart';
+import 'admin_security_tabs.dart' show AdminPasswordCard, adminErrorMessage;
 
 String fmtCdf(num value) => '${NumberFormat.decimalPattern('fr_FR').format(value)} FC';
 
@@ -711,7 +712,12 @@ class _AdminSettingsTabState extends State<AdminSettingsTab> {
                   const SizedBox(height: 8),
                   FilledButton(
                     onPressed: () async {
-                      await widget.api.confirmOtpSettings(otp: _confirmOtpCtrl.text.trim());
+                      try {
+                        await widget.api.confirmOtpSettings(otp: _confirmOtpCtrl.text.trim());
+                      } catch (e) {
+                        setState(() => _message = adminErrorMessage(e, fallback: 'Code OTP invalide ou expiré.'));
+                        return;
+                      }
                       _confirmOtpCtrl.clear();
                       setState(() {
                         _awaitingOtpConfirm = false;
@@ -730,6 +736,8 @@ class _AdminSettingsTabState extends State<AdminSettingsTab> {
             ),
           ),
         ),
+        const SizedBox(height: 16),
+        AdminPasswordCard(api: widget.api),
       ],
     );
   }

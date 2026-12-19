@@ -25,9 +25,11 @@ const otpConfirmSchema = z.object({
 });
 
 const updateSecuritySchema = z.object({
+  // Mot de passe actuel : exigé pour changer l'e-mail, le mot de passe ou désactiver l'OTP.
+  currentPassword: z.string().optional(),
   email: z.string().email().optional(),
   otpEmail: z.string().email().optional(),
-  password: z.string().min(10).optional(),
+  password: z.string().min(12, 'Mot de passe : 12 caractères minimum').optional(),
   otpChannel: z.enum(['email', 'totp', 'both']).optional(),
   otpEnabled: z.boolean().optional(),
   regenerateTotp: z.boolean().optional(),
@@ -66,6 +68,15 @@ function maskEmail(email) {
   return `${user.slice(0, 2)}***@${dom}`;
 }
 
+function lockedResponse(res, until) {
+  const minutes = Math.max(1, Math.ceil((until.getTime() - Date.now()) / 60_000));
+  return res.status(429).json({
+    error: `Console verrouillée après plusieurs échecs. Réessayez dans ${minutes} min.`,
+    code: 'ADMIN_LOCKED',
+    retryAfterMinutes: minutes,
+  });
+}
+
 function issueAdminSession(res, email) {
   const token = jwt.sign(
     { sub: 'admin-1', email, role: 'super_admin', isAdmin: true },
@@ -87,14 +98,26 @@ export function createAdminRouter(store, brevoService, maishaPay = null) {
   // ---- 1. Connexion Admin : directe à la 1ère connexion (OTP non activé), puis par OTP une fois paramétré ----
   router.post('/login/initiate', authRateLimiter, validateBody(loginInitiateSchema), async (req, res, next) => {
     try {
+      const lockedUntil = await store.getAdminLock();
+      if (lockedUntil) return lockedResponse(res, lockedUntil);
+
       const cfg = await store.getAdminConfig();
       const email = req.validatedBody.email.trim().toLowerCase();
-      if (email !== cfg.email || !store.verifyAdminPassword(req.validatedBody.password)) {
+      const passwordOk = await store.verifyAdminPassword(req.validatedBody.password);
+      if (email !== cfg.email || !passwordOk) {
+        await store.registerAdminLoginFailure();
+        await store.appendAudit({
+          adminId: 'admin-1',
+          action: 'admin_login_failed',
+          target: email,
+          ipAddress: req.ip,
+        });
         return res.status(401).json({ error: 'Identifiants incorrects.' });
       }
 
       // Tant que l'admin n'a pas activé l'OTP dans ses paramètres -> connexion directe sans OTP
       if (!cfg.otp_enabled) {
+        await store.resetAdminLoginFailures();
         const token = issueAdminSession(res, cfg.email);
         await store.appendAudit({
           adminId: 'admin-1',
@@ -152,6 +175,9 @@ export function createAdminRouter(store, brevoService, maishaPay = null) {
 
   router.post('/login/verify', authRateLimiter, validateBody(verifyOtpSchema), async (req, res, next) => {
     try {
+      const lockedUntil = await store.getAdminLock();
+      if (lockedUntil) return lockedResponse(res, lockedUntil);
+
       const cfg = await store.getAdminConfig();
       const email = req.validatedBody.email.trim().toLowerCase();
       if (email !== cfg.email) {
@@ -170,6 +196,7 @@ export function createAdminRouter(store, brevoService, maishaPay = null) {
       }
 
       if (!valid) {
+        await store.registerAdminLoginFailure();
         await store.appendAudit({
           adminId: 'admin-1',
           action: 'admin_login_otp_failed',
@@ -179,6 +206,7 @@ export function createAdminRouter(store, brevoService, maishaPay = null) {
         return res.status(401).json({ error: 'Code OTP invalide ou expiré.' });
       }
 
+      await store.resetAdminLoginFailures();
       const token = issueAdminSession(res, cfg.email);
       await store.appendAudit({
         adminId: 'admin-1',
@@ -323,7 +351,22 @@ export function createAdminRouter(store, brevoService, maishaPay = null) {
 
   router.put('/settings', validateBody(updateSecuritySchema), async (req, res, next) => {
     try {
-      const updated = await store.updateAdminSettings(req.validatedBody);
+      const { currentPassword, ...changes } = req.validatedBody;
+      const cfg = await store.getAdminConfig();
+      // Une session volée ne doit pas suffire à prendre le contrôle du compte admin.
+      const sensitive =
+        Boolean(changes.password) ||
+        (changes.email && changes.email.trim().toLowerCase() !== cfg.email) ||
+        (changes.otpEnabled === false && cfg.otp_enabled);
+      if (sensitive) {
+        if (!currentPassword || !(await store.verifyAdminPassword(currentPassword))) {
+          return res.status(403).json({
+            error: 'Mot de passe actuel requis pour modifier l\'e-mail, le mot de passe ou désactiver l\'OTP.',
+            code: 'CURRENT_PASSWORD_REQUIRED',
+          });
+        }
+      }
+      const updated = await store.updateAdminSettings(changes);
       await store.appendAudit({
         adminId: req.admin.sub,
         action: 'admin_security_updated',

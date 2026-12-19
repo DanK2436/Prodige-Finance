@@ -601,3 +601,88 @@ describe('Essai gratuit unique par appareil', () => {
     }
   });
 });
+
+describe('Console admin : configuration persistée, verrouillage et ré-authentification', () => {
+  it('Supabase : la config admin et les codes OTP sont stockés en base, pas en local', async () => {
+    const { SupabaseStore } = await import('../src/db/store.js');
+    const { createFakeSupabase } = await import('./helpers/fakeSupabase.js');
+    const store = new SupabaseStore('https://exemple.supabase.co', 'cle-de-test');
+    const fake = createFakeSupabase();
+    store.client = fake;
+
+    const cfg = await store.getAdminConfig();
+    assert.equal(cfg.otp_enabled, false);
+    assert.equal(fake.tables.admin_settings.length, 1);
+    assert.equal(await store.verifyAdminPassword('ProdigeFin2026'), true);
+
+    // Une 2e instance (nouveau démarrage de la fonction Netlify) relit la même config.
+    await store.updateAdminSettings({ password: 'Nouveau-mot-de-passe-solide' });
+    const restarted = new SupabaseStore('https://exemple.supabase.co', 'cle-de-test');
+    restarted.client = fake;
+    assert.equal(await restarted.verifyAdminPassword('Nouveau-mot-de-passe-solide'), true);
+    assert.equal(await restarted.verifyAdminPassword('ProdigeFin2026'), false);
+
+    // OTP e-mail : usage unique, en base
+    const code = await store.issueEmailOtp('admin@exemple.cd');
+    assert.equal((await store.verifyEmailOtp('admin@exemple.cd', '000000')).ok, code === '000000');
+    assert.equal((await restarted.verifyEmailOtp('admin@exemple.cd', code)).ok, true);
+    assert.equal((await store.verifyEmailOtp('admin@exemple.cd', code)).ok, false);
+
+    // Verrouillage partagé entre instances
+    for (let i = 0; i < 5; i += 1) await store.registerAdminLoginFailure();
+    assert.ok(await restarted.getAdminLock());
+    await restarted.resetAdminLoginFailures();
+    assert.equal(await store.getAdminLock(), null);
+  });
+
+  it('verrouille la connexion après 5 échecs et exige le mot de passe actuel pour les changements sensibles', async () => {
+    const { buildApp } = await import('../src/index.js');
+    const { createStore } = await import('../src/db/store.js');
+    const store = createStore({ persistLocal: false });
+    const app = buildApp({ store, maishaPay: {} });
+    const server = await new Promise((resolve) => {
+      const srv = app.listen(0, () => resolve(srv));
+    });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const login = (password) =>
+      fetch(`${base}/api/admin/login/initiate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'prodige@finance.com', password }),
+      });
+    try {
+      const ok = await login('ProdigeFin2026');
+      assert.equal(ok.status, 200);
+      const { token } = await ok.json();
+      const auth = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+
+      // Changement de mot de passe sans le mot de passe actuel : refusé
+      const noReauth = await fetch(`${base}/api/admin/settings`, {
+        method: 'PUT', headers: auth, body: JSON.stringify({ password: 'Autre-mot-de-passe-12' }),
+      });
+      assert.equal(noReauth.status, 403);
+      assert.equal((await noReauth.json()).code, 'CURRENT_PASSWORD_REQUIRED');
+
+      // Changement non sensible : accepté sans mot de passe
+      const benign = await fetch(`${base}/api/admin/settings`, {
+        method: 'PUT', headers: auth, body: JSON.stringify({ otpChannel: 'email' }),
+      });
+      assert.equal(benign.status, 200);
+
+      // Avec le mot de passe actuel : accepté
+      const withReauth = await fetch(`${base}/api/admin/settings`, {
+        method: 'PUT', headers: auth,
+        body: JSON.stringify({ currentPassword: 'ProdigeFin2026', password: 'Autre-mot-de-passe-12' }),
+      });
+      assert.equal(withReauth.status, 200);
+
+      // 5 échecs -> verrouillé, même avec le bon mot de passe
+      for (let i = 0; i < 5; i += 1) assert.equal((await login('mauvais')).status, 401);
+      const locked = await login('Autre-mot-de-passe-12');
+      assert.equal(locked.status, 429);
+      assert.equal((await locked.json()).code, 'ADMIN_LOCKED');
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});
