@@ -11,7 +11,8 @@ void main() {
         startedAt: now.subtract(const Duration(days: 10)),
       );
       expect(state.status, LicenseStatus.trial);
-      expect(state.daysUntilExpiration, lessThanOrEqualTo(4));
+      // Échéance = premier usage + 14 jours, soit 4 jours après « now ».
+      expect(state.expiresAt, now.add(const Duration(days: 4)));
       expect(state.canWrite, isTrue);
     });
 
