@@ -1,11 +1,12 @@
 import { env } from '../config/env.js';
 
-function escapeHtml(text) {
+export function escapeHtml(text) {
   return String(text || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function formatAmount(cents, currency = 'CDF') {
@@ -17,11 +18,13 @@ function formatAmount(cents, currency = 'CDF') {
 
 export class BrevoService {
   constructor({ sendTransport } = {}) {
+    this.customTransport = Boolean(sendTransport);
     this.sendTransport = sendTransport || this._defaultSendTransport.bind(this);
   }
 
+  /** Configuré si une clé Brevo existe, ou si un transport a été fourni (tests). */
   get isConfigured() {
-    return env.hasBrevo;
+    return env.hasBrevo || this.customTransport;
   }
 
   async _defaultSendTransport(payload) {
@@ -47,7 +50,7 @@ export class BrevoService {
     return { delivered: true, simulated: false, messageId: data.messageId || null };
   }
 
-  async sendEmail({ toEmail, toName, subject, htmlContent, textContent }) {
+  async sendEmail({ toEmail, toName, subject, htmlContent, textContent, replyTo }) {
     if (!toEmail) {
       return { delivered: false, skipped: true, reason: 'NO_RECIPIENT' };
     }
@@ -60,6 +63,7 @@ export class BrevoService {
       subject,
       htmlContent,
       textContent,
+      ...(replyTo?.email ? { replyTo } : {}),
     };
     return this.sendTransport(payload);
   }

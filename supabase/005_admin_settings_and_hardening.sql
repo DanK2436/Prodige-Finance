@@ -56,3 +56,17 @@ drop trigger if exists trg_protect_profile_status on public.profiles;
 create trigger trg_protect_profile_status
   before update on public.profiles
   for each row execute function public.protect_profile_status();
+
+-- 3. Recherche d'un compte par e-mail pour le paiement public (réservée au serveur).
+--    Remplace un parcours paginé de auth.users limité aux 200 premiers comptes.
+create or replace function public.get_user_id_by_email(p_email text)
+returns uuid
+language sql
+security definer
+set search_path = public, auth
+stable
+as $$
+  select id from auth.users where lower(email) = lower(trim(p_email)) limit 1;
+$$;
+revoke all on function public.get_user_id_by_email(text) from public, anon, authenticated;
+grant execute on function public.get_user_id_by_email(text) to service_role;

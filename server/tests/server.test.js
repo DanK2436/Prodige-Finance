@@ -686,3 +686,141 @@ describe('Console admin : configuration persistée, verrouillage et ré-authenti
     }
   });
 });
+
+describe('Paiements : webhook revérifié et URL de retour fiables', () => {
+  it('revérifie avec l\'identifiant de transaction enregistré, pas celui du webhook', async () => {
+    const { createStore } = await import('../src/db/store.js');
+    const { MaishaPayService } = await import('../src/services/maishapayService.js');
+    const store = createStore({ persistLocal: false });
+    const payment = await store.createPayment({
+      userId: 'user-pay', planId: 'pro_monthly', providerReference: 'MP-REF-1', amountCents: 2500000, currency: 'CDF',
+    });
+    await store.updatePayment(payment.id, { raw_response: { transactionId: 'TX-OWN' } });
+
+    let usedTransactionId = null;
+    const service = new MaishaPayService(store, {
+      verifyRemoteStatus: async (_ref, payload) => {
+        usedTransactionId = payload.transactionId;
+        return { status: 'failed' };
+      },
+    });
+    await service.handleWebhook({ reference: 'MP-REF-1', transactionId: 'TX-OTHER', status: 'paid' });
+    assert.equal(usedTransactionId, 'TX-OWN');
+  });
+
+  it('refuse une transaction MaishaPay dont la référence ne correspond pas à la commande', async () => {
+    const { createStore } = await import('../src/db/store.js');
+    const { MaishaPayService } = await import('../src/services/maishapayService.js');
+    const store = createStore({ persistLocal: false });
+    const payment = await store.createPayment({
+      userId: 'user-pay', planId: 'pro_monthly', providerReference: 'MP-REF-2', amountCents: 2500000, currency: 'CDF',
+    });
+    const service = new MaishaPayService(store, {
+      verifyRemoteStatus: async () => ({
+        status: 'paid', amount_cents: 2500000, currency: 'CDF', raw: { transactionReference: 'MP-AUTRE-COMMANDE' },
+      }),
+    });
+    await assert.rejects(
+      () => service.handleWebhook({ reference: 'MP-REF-2', status: 'paid' }),
+      (err) => err.statusCode === 422,
+    );
+    assert.equal((await store.getPaymentByReference('MP-REF-2')).status, 'failed');
+    assert.notEqual(payment.status, 'paid');
+  });
+
+  it('en production : webhook non signé accepté seulement si chaque paiement est revérifié auprès de MaishaPay', async () => {
+    const { env } = await import('../src/config/env.js');
+    const { MaishaPayService } = await import('../src/services/maishapayService.js');
+    const service = new MaishaPayService({}, {});
+    const saved = {
+      secret: env.maishapayWebhookSecret, nodeEnv: env.nodeEnv, sandbox: env.maishapaySandbox,
+      pk: env.maishapayPublicKey, sk: env.maishapaySecretKey,
+    };
+    try {
+      env.maishapayWebhookSecret = '';
+      env.nodeEnv = 'production';
+      env.maishapayPublicKey = 'MP-LIVEPK-test';
+      env.maishapaySecretKey = 'MP-LIVESK-test';
+      env.maishapaySandbox = false;
+      assert.equal(service.verifyWebhookSignature('{}', undefined), true);
+      env.maishapaySandbox = true;
+      assert.equal(service.verifyWebhookSignature('{}', undefined), false);
+    } finally {
+      Object.assign(env, {
+        maishapayWebhookSecret: saved.secret, nodeEnv: saved.nodeEnv, maishapaySandbox: saved.sandbox,
+        maishapayPublicKey: saved.pk, maishapaySecretKey: saved.sk,
+      });
+    }
+  });
+
+  it('en production : l\'URL de retour vient de PUBLIC_BASE_URL, jamais de l\'en-tête Host', async () => {
+    const { env } = await import('../src/config/env.js');
+    const { buildApp } = await import('../src/index.js');
+    const { createStore } = await import('../src/db/store.js');
+    let receivedBase = null;
+    const fakePay = {
+      createOrder: async (args) => {
+        receivedBase = args.returnBaseUrl;
+        return { reference: 'MP-X', countryCode: 'CD', currency: 'CDF' };
+      },
+    };
+    const app = buildApp({ store: createStore({ persistLocal: false }), maishaPay: fakePay });
+    const server = await new Promise((resolve) => {
+      const srv = app.listen(0, () => resolve(srv));
+    });
+    const saved = { nodeEnv: env.nodeEnv, base: env.publicBaseUrl };
+    try {
+      env.nodeEnv = 'production';
+      env.publicBaseUrl = 'https://prodigefinance.netlify.app';
+      const res = await fetch(`http://127.0.0.1:${server.address().port}/api/payments/public-checkout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-Host': 'evil.example' },
+        body: JSON.stringify({ planId: 'pro_monthly', email: 'client@exemple.cd', provider: 'VISA' }),
+      });
+      assert.equal(res.status, 201);
+      assert.equal(receivedBase, 'https://prodigefinance.netlify.app');
+    } finally {
+      env.nodeEnv = saved.nodeEnv;
+      env.publicBaseUrl = saved.base;
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});
+
+describe('Formulaire de contact', () => {
+  it('transmet le message à l\'équipe (contenu échappé) et envoie un accusé de réception fixe', async () => {
+    const { buildApp } = await import('../src/index.js');
+    const { createStore } = await import('../src/db/store.js');
+    const { BrevoService } = await import('../src/services/brevoService.js');
+    const sent = [];
+    const brevoService = new BrevoService({ sendTransport: async (p) => { sent.push(p); return { delivered: true }; } });
+    const app = buildApp({ store: createStore({ persistLocal: false }), brevoService, maishaPay: {} });
+    const server = await new Promise((resolve) => {
+      const srv = app.listen(0, () => resolve(srv));
+    });
+    try {
+      const res = await fetch(`http://127.0.0.1:${server.address().port}/api/contact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: '<a href="http://evil">Clique</a>',
+          email: 'visiteur@exemple.cd',
+          subject: 'Devis <b>urgent</b>',
+          message: 'Bonjour, je veux un devis pour 3 postes.',
+        }),
+      });
+      assert.equal(res.status, 201);
+      assert.equal((await res.json()).delivered, true);
+      assert.equal(sent.length, 2);
+      const [toTeam, ack] = sent;
+      assert.equal(toTeam.replyTo.email, 'visiteur@exemple.cd');
+      assert.notEqual(toTeam.to[0].email, 'visiteur@exemple.cd');
+      assert.ok(toTeam.htmlContent.includes('je veux un devis'));
+      assert.ok(!toTeam.htmlContent.includes('<a href'));
+      assert.equal(ack.to[0].email, 'visiteur@exemple.cd');
+      assert.ok(!ack.htmlContent.includes('evil') && !ack.htmlContent.includes('urgent'));
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});

@@ -374,10 +374,17 @@ export class MaishaPayService {
     return payment;
   }
 
+  /** Vérification active auprès de MaishaPay : le contenu d'un webhook n'est alors jamais cru. */
+  get remoteVerificationActive() {
+    return env.hasMaishaPay && !env.maishapaySandbox;
+  }
+
   verifyWebhookSignature(rawBody, signatureHeader) {
     if (!env.maishapayWebhookSecret) {
-      // Sans secret, la signature ne peut pas être vérifiée : toléré uniquement hors production.
-      return env.nodeEnv !== 'production';
+      // Sans secret partagé, la signature ne peut pas être vérifiée. Accepté hors production,
+      // ou en production quand chaque webhook est revérifié auprès de MaishaPay (il ne sert
+      // alors que de signal : statut, montant et devise viennent de l'API MaishaPay).
+      return env.nodeEnv !== 'production' || this.remoteVerificationActive;
     }
     if (!signatureHeader) return false;
     const expected = crypto
@@ -451,10 +458,26 @@ export class MaishaPayService {
       return { idempotent: true, status: 'already_paid', payment };
     }
 
+    // L'identifiant de transaction enregistré à la création du paiement prime sur celui du
+    // webhook : sinon on pourrait présenter l'identifiant d'un AUTRE paiement réussi du même
+    // montant pour valider cette commande.
+    const storedTransactionId = payment.raw_response?.transactionId || null;
     const verified = await this.verifyRemoteStatus(reference, {
       ...payload,
-      transactionId: payload.transactionId || payment.raw_response?.transactionId,
+      transactionId: storedTransactionId || payload.transactionId,
     });
+    const remoteReference =
+      verified?.raw?.transactionReference || verified?.raw?.order?.transactionReference || verified?.raw?.reference;
+    if (remoteReference && String(remoteReference) !== String(reference)) {
+      const updated = await this.store.updatePayment(payment.id, {
+        status: 'failed',
+        raw_response: { ...verified, referenceMismatch: true },
+      });
+      const err = new Error('Transaction MaishaPay ne correspondant pas à cette commande');
+      err.statusCode = 422;
+      err.payment = updated;
+      throw err;
+    }
     const verifiedStatus = String(verified.status || '').toLowerCase();
 
     if (!['paid', 'success', 'succeeded', 'approved', 'completed', '200'].includes(verifiedStatus)) {
@@ -489,7 +512,8 @@ export class MaishaPayService {
 
     let emailResult = { delivered: false, skipped: true };
     const profile = await this.store.getProfile(payment.user_id);
-    const recipientEmail = payload.customerEmailAddress || profile?.email;
+    // Jamais l'adresse fournie dans le webhook : le reçu part au client enregistré.
+    const recipientEmail = profile?.email;
     if (this.brevo && recipientEmail) {
       try {
         emailResult = await this.brevo.sendPaymentConfirmationEmail({

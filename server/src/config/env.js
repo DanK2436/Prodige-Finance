@@ -150,6 +150,8 @@ export const env = {
     return Boolean(this.brevoApiKey);
   },
 
+  /** Boîte qui reçoit les messages du formulaire de contact du site. */
+  contactInboxEmail: process.env.CONTACT_INBOX_EMAIL || '',
   defaultAdminEmail: process.env.DEFAULT_ADMIN_EMAIL || 'prodige@finance.com',
   defaultAdminPassword: process.env.DEFAULT_ADMIN_PASSWORD || 'ProdigeFin2026',
 };
@@ -167,7 +169,14 @@ const KNOWN_INSECURE_VALUES = new Set([
  * Vérifie la configuration avant le démarrage en production.
  * Renvoie la liste des problèmes (vide si tout est correct).
  */
-export function findProductionConfigErrors(source = process.env, { hasSupabase = env.hasSupabase } = {}) {
+export function findProductionConfigErrors(
+  source = process.env,
+  {
+    hasSupabase = env.hasSupabase,
+    // Paiements vérifiés auprès de l'API MaishaPay (clés réelles, hors sandbox)
+    remoteVerification = env.hasMaishaPay && !env.maishapaySandbox,
+  } = {},
+) {
   if ((source.NODE_ENV || 'development') !== 'production') return [];
   const errors = [];
 
@@ -205,8 +214,11 @@ export function findProductionConfigErrors(source = process.env, { hasSupabase =
   else if (KNOWN_INSECURE_VALUES.has(adminPassword)) errors.push('DEFAULT_ADMIN_PASSWORD utilise une valeur par défaut publique.');
   else if (adminPassword.length < 12) errors.push('DEFAULT_ADMIN_PASSWORD doit faire au moins 12 caractères.');
 
-  if (!source.MAISHAPAY_WEBHOOK_SECRET) {
-    errors.push('MAISHAPAY_WEBHOOK_SECRET est obligatoire (sinon les webhooks ne peuvent pas être authentifiés).');
+  // Un webhook doit être soit signé (secret partagé), soit revérifié auprès de MaishaPay.
+  if (!source.MAISHAPAY_WEBHOOK_SECRET && !remoteVerification) {
+    errors.push(
+      'Webhooks MaishaPay non authentifiables : définir MAISHAPAY_WEBHOOK_SECRET, ou les clés MaishaPay réelles (hors sandbox) pour revérifier chaque paiement.',
+    );
   }
 
   return errors;

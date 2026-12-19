@@ -7,7 +7,7 @@ import {
   PAYMENT_PROVIDERS,
 } from '../config/paymentProviders.js';
 import { env } from '../config/env.js';
-import { requireUserAuth, validateBody } from '../middleware/security.js';
+import { checkoutRateLimiter, requireUserAuth, validateBody } from '../middleware/security.js';
 
 const ALL_PROVIDER_IDS = ['AIRTEL', 'ORANGE', 'MPESA', 'MTN', 'MOOV', 'WAVE', 'MASTERCARD', 'VISA'];
 
@@ -41,7 +41,11 @@ const publicCheckoutSchema = z.object({
   provider: z.enum(ALL_PROVIDER_IDS).default('MPESA'),
 });
 
+// En production, les URL de retour et de webhook transmises à MaishaPay viennent de
+// la configuration (PUBLIC_BASE_URL), jamais de l'en-tête Host : sinon un appelant
+// pourrait faire envoyer les notifications ou rediriger le client vers son domaine.
 function resolveReturnBaseUrl(req) {
+  if (env.nodeEnv === 'production') return env.publicBaseUrl;
   const host = req.get('host');
   if (!host) return undefined;
   return `${req.protocol}://${host}`;
@@ -68,7 +72,7 @@ export function createPaymentsRouter(store, maishaPay) {
   });
 
   // Checkout public sans jeton utilisateur
-  router.post('/public-checkout', validateBody(publicCheckoutSchema), async (req, res, next) => {
+  router.post('/public-checkout', checkoutRateLimiter, validateBody(publicCheckoutSchema), async (req, res, next) => {
     try {
       const body = req.validatedBody;
       const resolvedFullName =
@@ -179,7 +183,7 @@ export function createPaymentsRouter(store, maishaPay) {
 </html>`);
   });
 
-  router.post('/create', requireUserAuth(store), validateBody(createOrderSchema), async (req, res, next) => {
+  router.post('/create', checkoutRateLimiter, requireUserAuth(store), validateBody(createOrderSchema), async (req, res, next) => {
     try {
       const body = req.validatedBody;
       const resolvedFullName =
@@ -231,15 +235,23 @@ export function createPaymentsRouter(store, maishaPay) {
 export function createWebhooksRouter(maishaPay) {
   const router = Router();
 
-  router.post('/maishapay', async (req, res, next) => {
+  // POST (corps JSON) ou GET (paramètres d'URL) : selon le mode, MaishaPay notifie
+  // de l'une ou l'autre façon. Le contenu n'est qu'un signal : le paiement est
+  // revérifié auprès de MaishaPay avant toute activation de licence.
+  router.all('/maishapay', async (req, res, next) => {
     try {
+      if (req.method !== 'GET' && req.method !== 'POST') {
+        return res.status(405).json({ error: 'Méthode non autorisée' });
+      }
+      const isGet = req.method === 'GET';
+      const payload = isGet ? { ...req.query } : req.body || {};
       const sig = req.headers['x-maishapay-signature'];
-      const raw = req.rawBody || JSON.stringify(req.body);
+      const raw = isGet ? req.originalUrl.split('?')[1] || '' : req.rawBody || JSON.stringify(req.body);
       if (!maishaPay.verifyWebhookSignature(raw, sig)) {
         return res.status(401).json({ error: 'Signature webhook invalide' });
       }
 
-      const result = await maishaPay.handleWebhook(req.body || {});
+      const result = await maishaPay.handleWebhook(payload);
       return res.json(result);
     } catch (e) {
       return next(e);

@@ -62,12 +62,15 @@ if (contactForm && contactStatus) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Erreur lors de l\'envoi');
-      contactStatus.textContent = 'Merci ! Votre message a bien été transmis. Un e-mail de confirmation vous a été envoyé.';
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Envoi impossible pour le moment.');
+      if (data.delivered === false) {
+        throw new Error('Votre message n\'a pas pu être transmis.');
+      }
+      contactStatus.textContent = 'Merci ! Votre message a bien été transmis. Vous allez recevoir un e-mail de confirmation.';
       contactForm.reset();
     } catch (err) {
-      contactStatus.textContent = `Message enregistré localement (${err.message}).`;
+      contactStatus.textContent = `${err.message} Réessayez dans quelques minutes ou utilisez les coordonnées de cette page.`;
     }
   });
 }

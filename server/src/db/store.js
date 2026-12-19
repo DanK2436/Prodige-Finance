@@ -864,45 +864,57 @@ export class SupabaseStore {
     const cleanEmail = String(email || '').trim().toLowerCase();
     const displayName = fullName || cleanEmail.split('@')[0] || 'Client Prodige Finance';
 
-    const { data: listed } = await this.client.auth.admin.listUsers({ page: 1, perPage: 200 });
-    let authUser = (listed?.users || []).find(
-      (u) => String(u.email || '').toLowerCase() === cleanEmail,
-    );
-
-    if (!authUser) {
+    let userId = await this._findUserIdByEmail(cleanEmail);
+    if (!userId) {
       const { data: created, error } = await this.client.auth.admin.createUser({
         email: cleanEmail,
         email_confirm: true,
         user_metadata: { full_name: displayName, phone: phone || '' },
       });
-      if (error) throw error;
-      authUser = created.user;
+      if (error) {
+        // Course entre deux paiements simultanés : le compte vient d'être créé.
+        userId = await this._findUserIdByEmail(cleanEmail);
+        if (!userId) throw error;
+      } else {
+        userId = created.user.id;
+      }
     }
 
-    const { data: profile } = await this.client
+    // Profil créé s'il manque, jamais écrasé : un paiement ne doit ni renommer le client
+    // ni réactiver un compte suspendu.
+    await this.client
       .from('profiles')
-      .upsert(
-        {
-          id: authUser.id,
-          full_name: displayName,
-          phone: phone || null,
-          status: 'active',
-        },
-        { onConflict: 'id' },
-      )
-      .select()
-      .single();
+      .upsert({ id: userId, full_name: displayName, phone: phone || null }, { onConflict: 'id', ignoreDuplicates: true });
+    const { data: profile } = await this.client.from('profiles').select('*').eq('id', userId).maybeSingle();
 
     return {
-      ...(profile || { id: authUser.id, full_name: displayName, phone: phone || null }),
+      ...(profile || { id: userId, full_name: displayName, phone: phone || null }),
       email: cleanEmail,
     };
   }
 
+  /** Identifiant du compte Supabase pour cet e-mail (fonction SQL de la migration 005). */
+  async _findUserIdByEmail(email) {
+    const { data, error } = await this.client.rpc('get_user_id_by_email', { p_email: email });
+    if (!error) return data || null;
+    // Migration 005 absente : parcours paginé de secours.
+    for (let page = 1; page <= 50; page += 1) {
+      const { data: listed, error: listError } = await this.client.auth.admin.listUsers({ page, perPage: 1000 });
+      if (listError) throw listError;
+      const users = listed?.users || [];
+      const found = users.find((u) => String(u.email || '').toLowerCase() === email);
+      if (found) return found.id;
+      if (users.length < 1000) break;
+    }
+    return null;
+  }
+
   async listProfiles(query = '') {
     let req = this.client.from('profiles').select('*').order('created_at', { ascending: false });
-    if (query.trim()) {
-      req = req.or(`full_name.ilike.%${query}%,company_name.ilike.%${query}%`);
+    // Caractères réservés de la syntaxe de filtre PostgREST retirés de la recherche.
+    const safe = query.trim().replace(/[,()*%\\"':.]/g, ' ').trim();
+    if (safe) {
+      req = req.or(`full_name.ilike.%${safe}%,company_name.ilike.%${safe}%`);
     }
     const { data, error } = await req;
     if (error) throw error;

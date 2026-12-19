@@ -27,6 +27,22 @@ export const authRateLimiter = rateLimit({
   message: { error: 'Trop de tentatives. Réessayez dans 15 minutes.' },
 });
 
+// Paiement public : chaque appel peut créer un compte client et contacter MaishaPay.
+export const checkoutRateLimiter = rateLimit({
+  ...limiterDefaults,
+  windowMs: 15 * 60 * 1000,
+  max: 12,
+  message: { error: 'Trop de tentatives de paiement. Réessayez dans quelques minutes.' },
+});
+
+// Formulaire de contact : envoie un e-mail à chaque appel.
+export const contactRateLimiter = rateLimit({
+  ...limiterDefaults,
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  message: { error: 'Trop de messages envoyés. Réessayez plus tard ou écrivez-nous directement.' },
+});
+
 export const apiRateLimiter = rateLimit({
   ...limiterDefaults,
   windowMs: 60 * 1000,
