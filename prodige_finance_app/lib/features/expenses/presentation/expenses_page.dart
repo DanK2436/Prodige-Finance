@@ -121,7 +121,19 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                   IconButton(
                     tooltip: 'Supprimer',
                     icon: const Icon(Icons.delete_outline, size: 20),
-                    onPressed: () {
+                    onPressed: () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Supprimer cette dépense ?'),
+                          content: const Text('Le montant sera recrédité sur le compte de trésorerie utilisé.'),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Garder')),
+                            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Supprimer')),
+                          ],
+                        ),
+                      );
+                      if (ok != true) return;
                       repo.deleteExpense(exp.id);
                       notifyDataChanged(ref);
                     },

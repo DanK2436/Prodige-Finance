@@ -145,8 +145,19 @@ class TreasuryPage extends ConsumerWidget {
               label: 'Transférer',
               onPressed: () {
                 final minor = Money.toMinor(double.tryParse(amountCtrl.text.replaceAll(',', '.')) ?? 0, company.currency);
-                if (minor <= 0 || fromId == toId) return;
-                repo.transferBetweenAccounts(fromAccountId: fromId, toAccountId: toId, amountMinor: minor);
+                if (minor <= 0) {
+                  showMessage(ctx, 'Saisissez un montant supérieur à zéro.', error: true);
+                  return;
+                }
+                try {
+                  repo.transferBetweenAccounts(fromAccountId: fromId, toAccountId: toId, amountMinor: minor);
+                } on ArgumentError catch (e) {
+                  showMessage(ctx, '${e.message}', error: true);
+                  return;
+                } on StateError catch (e) {
+                  showMessage(ctx, e.message, error: true);
+                  return;
+                }
                 notifyDataChanged(ref);
                 Navigator.pop(ctx);
                 showMessage(context, 'Virement effectué.');

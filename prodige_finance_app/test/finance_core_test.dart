@@ -121,6 +121,24 @@ void main() {
 
     double stockOf(String id) => repo.listProducts().firstWhere((p) => p.id == id).stockQty;
 
+    test('virement refusé si solde insuffisant ; suppression de dépense recrédite', () {
+      final accounts = repo.listAccounts();
+      final cash = accounts.first;
+      final other = accounts.firstWhere((a) => a.id != cash.id);
+      expect(cash.balanceMinor, 0);
+      expect(
+        () => repo.transferBetweenAccounts(fromAccountId: cash.id, toAccountId: other.id, amountMinor: 1000),
+        throwsArgumentError,
+      );
+
+      repo.createExpense(date: DateTime.now(), amountMinor: 3000, accountId: cash.id);
+      expect(repo.listAccounts().firstWhere((a) => a.id == cash.id).balanceMinor, -3000);
+      final expense = repo.listExpenses().first;
+      repo.deleteExpense(expense.id);
+      repo.deleteExpense(expense.id); // 2e suppression sans effet
+      expect(repo.listAccounts().firstWhere((a) => a.id == cash.id).balanceMinor, 0);
+    });
+
     test('encaisser un brouillon le valide et décrémente le stock', () {
       final product = newProduct();
       final inv = newInvoice(productId: product.id);

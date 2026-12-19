@@ -1098,8 +1098,28 @@ class FinanceRepository {
   void deleteExpense(String id, {String? userId}) {
     final now = DateTime.now().toUtc().toIso8601String();
     _db.runInTransaction(() {
-      _db.raw.execute('UPDATE expenses SET deleted_at = ?, updated_at = ? WHERE id = ?', [now, now, id]);
-      _db.logAudit(userId: userId, action: 'delete_expense', entity: 'expenses', entityId: id);
+      final rows = _db.raw.select('SELECT amount, account_id, deleted_at FROM expenses WHERE id = ?', [id]);
+      if (rows.isEmpty || rows.first['deleted_at'] != null) return;
+      final amount = (rows.first['amount'] as num).toInt();
+      final accountId = rows.first['account_id'] as String?;
+      _db.raw.execute(
+        'UPDATE expenses SET deleted_at = ?, updated_at = ?, sync_status = \'pending\' WHERE id = ?',
+        [now, now, id],
+      );
+      // La dépense avait débité ce compte : on le recrédite.
+      if (accountId != null && accountId.isNotEmpty) {
+        _db.raw.execute(
+          'UPDATE accounts SET balance = balance + ?, updated_at = ?, sync_status = \'pending\' WHERE id = ?',
+          [amount, now, accountId],
+        );
+      }
+      _db.logAudit(
+        userId: userId,
+        action: 'delete_expense',
+        entity: 'expenses',
+        entityId: id,
+        before: {'amount': amount, 'account_id': accountId},
+      );
     });
   }
 
@@ -1223,6 +1243,15 @@ class FinanceRepository {
     if (amountMinor <= 0) throw ArgumentError('Montant invalide');
     final now = DateTime.now().toUtc().toIso8601String();
     _db.runInTransaction(() {
+      final from = _db.raw.select('SELECT balance, currency FROM accounts WHERE id = ?', [fromAccountId]);
+      final to = _db.raw.select('SELECT currency FROM accounts WHERE id = ?', [toAccountId]);
+      if (from.isEmpty || to.isEmpty) throw StateError('Compte introuvable');
+      if (from.first['currency'] != to.first['currency']) {
+        throw ArgumentError('Les deux comptes doivent être dans la même devise.');
+      }
+      if ((from.first['balance'] as num) < amountMinor) {
+        throw ArgumentError('Solde insuffisant sur le compte de départ.');
+      }
       _db.raw.execute('UPDATE accounts SET balance = balance - ?, updated_at = ? WHERE id = ?', [amountMinor, now, fromAccountId]);
       _db.raw.execute('UPDATE accounts SET balance = balance + ?, updated_at = ? WHERE id = ?', [amountMinor, now, toAccountId]);
       _db.logAudit(
