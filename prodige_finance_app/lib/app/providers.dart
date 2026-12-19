@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -220,8 +222,14 @@ class SessionController extends ChangeNotifier {
       );
       notifyListeners();
       return null;
-    } catch (e) {
-      return 'Impossible de créer le compte : $e';
+    } on AuthRetryableFetchException {
+      return 'Connexion internet requise pour créer un compte.';
+    } on SocketException {
+      return 'Connexion internet requise pour créer un compte.';
+    } on AuthException catch (e) {
+      return _authErrorMessage(e);
+    } catch (_) {
+      return 'Impossible de créer le compte pour le moment. Réessayez.';
     }
   }
 
@@ -231,28 +239,35 @@ class SessionController extends ChangeNotifier {
   }) async {
     try {
       if (AppConfig.hasSupabase) {
-        final res = await Supabase.instance.client.auth.signInWithPassword(
-          email: email.trim(),
-          password: password,
-        );
-        if (res.session == null) return 'Identifiants incorrects';
-        final meta = res.user?.userMetadata ?? const <String, dynamic>{};
-        final metaName = (meta['full_name'] as String?)?.trim();
-        await _adoptAccount(
-          name: (metaName == null || metaName.isEmpty) ? email.trim().split('@').first : metaName,
-          email: email,
-          // Permet la reconnexion hors ligne de ce compte sur cet appareil.
-          passwordHash: PinService.hashPin(password, iterations: 10000),
-        );
-        await refreshLicenseOnline(res.session!.accessToken);
-      } else {
-        final account = await _storage.getLocalAccount();
-        if (account.email != email.trim().toLowerCase() ||
-            account.passwordHash == null ||
-            !PinService.verifyPin(password, account.passwordHash!)) {
-          return 'Identifiants incorrects';
+        try {
+          final res = await Supabase.instance.client.auth.signInWithPassword(
+            email: email.trim(),
+            password: password,
+          );
+          if (res.session == null) return 'Identifiants incorrects';
+          final meta = res.user?.userMetadata ?? const <String, dynamic>{};
+          final metaName = (meta['full_name'] as String?)?.trim();
+          await _adoptAccount(
+            name: (metaName == null || metaName.isEmpty) ? email.trim().split('@').first : metaName,
+            email: email,
+            // Permet la reconnexion hors ligne de ce compte sur cet appareil.
+            passwordHash: PinService.hashPin(password, iterations: 10000),
+          );
+          await refreshLicenseOnline(res.session!.accessToken);
+        } on AuthRetryableFetchException {
+          // Pas de réseau : l'app reste utilisable hors ligne avec le dernier compte de l'appareil.
+          if (!await _verifyLocalAccount(email, password)) {
+            return 'Pas de connexion internet. Hors ligne, seul le dernier compte utilisé '
+                'sur cet appareil peut se connecter.';
+          }
+        } on SocketException {
+          if (!await _verifyLocalAccount(email, password)) {
+            return 'Pas de connexion internet. Hors ligne, seul le dernier compte utilisé '
+                'sur cet appareil peut se connecter.';
+          }
         }
-        _dbs.switchToEmail(account.email);
+      } else {
+        if (!await _verifyLocalAccount(email, password)) return 'Identifiants incorrects';
       }
 
       final account = await _storage.getLocalAccount();
@@ -268,9 +283,42 @@ class SessionController extends ChangeNotifier {
       );
       notifyListeners();
       return null;
+    } on AuthException catch (e) {
+      return _authErrorMessage(e);
     } catch (_) {
-      return 'Identifiants incorrects';
+      return 'Connexion impossible pour le moment. Réessayez.';
     }
+  }
+
+  /// Vérifie le compte enregistré sur l'appareil (connexion hors ligne) et ouvre sa base.
+  Future<bool> _verifyLocalAccount(String email, String password) async {
+    final account = await _storage.getLocalAccount();
+    final ok = account.email == email.trim().toLowerCase() &&
+        account.passwordHash != null &&
+        PinService.verifyPin(password, account.passwordHash!);
+    if (ok) _dbs.switchToEmail(account.email);
+    return ok;
+  }
+
+  /// Message clair pour les erreurs d'authentification Supabase les plus courantes.
+  static String _authErrorMessage(AuthException e) {
+    final msg = e.message.toLowerCase();
+    if (msg.contains('invalid login') || msg.contains('invalid credentials')) {
+      return 'E-mail ou mot de passe incorrect.';
+    }
+    if (msg.contains('not confirmed')) {
+      return 'Confirmez votre adresse e-mail (lien reçu par e-mail) avant de vous connecter.';
+    }
+    if (msg.contains('already registered') || msg.contains('already exists')) {
+      return 'Un compte existe déjà avec cet e-mail. Connectez-vous.';
+    }
+    if (msg.contains('password')) {
+      return 'Mot de passe refusé : choisissez-en un plus long et plus complexe.';
+    }
+    if (msg.contains('rate limit') || e.statusCode == '429') {
+      return 'Trop de tentatives. Patientez quelques minutes puis réessayez.';
+    }
+    return 'Authentification impossible : ${e.message}';
   }
 
   /// Mode démonstration hors ligne, dans une base DÉDIÉE : les données d'exemple

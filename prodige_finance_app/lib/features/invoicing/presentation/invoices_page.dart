@@ -160,18 +160,28 @@ class _InvoicesPageState extends ConsumerState<InvoicesPage> {
                       if (inv.status == 'draft')
                         OutlinedButton.icon(
                           onPressed: () {
-                            repo.validateDraftInvoice(inv.id);
-                            notifyDataChanged(ref);
-                            showMessage(context, 'Facture validée et stock mis à jour.');
+                            try {
+                              repo.validateDraftInvoice(inv.id);
+                              notifyDataChanged(ref);
+                              showMessage(context, 'Facture validée et stock mis à jour.');
+                            } catch (e) {
+                              showMessage(context, _errorText(e), error: true);
+                            }
                           },
                           icon: const Icon(Icons.check_circle_outline, size: 17),
                           label: const Text('Valider'),
                         ),
-                      if (inv.balanceDueMinor > 0 && inv.status != 'cancelled')
+                      if (inv.docType == 'invoice' && inv.balanceDueMinor > 0 && inv.status != 'cancelled')
                         OutlinedButton.icon(
                           onPressed: () => _openPaymentDialog(context, inv),
                           icon: const Icon(Icons.payments_outlined, size: 17),
                           label: const Text('Encaisser'),
+                        ),
+                      if (inv.status != 'cancelled' && inv.paidTotalMinor == 0)
+                        TextButton.icon(
+                          onPressed: () => _confirmCancel(context, inv),
+                          icon: const Icon(Icons.block, size: 17),
+                          label: const Text('Annuler'),
                         ),
                       OutlinedButton.icon(
                         onPressed: () => _printPdf(context, company, inv, ticket80mm: false),
@@ -272,13 +282,18 @@ class _InvoicesPageState extends ConsumerState<InvoicesPage> {
                 final major = double.tryParse(amountCtrl.text.replaceAll(',', '.')) ?? 0;
                 final minor = Money.toMinor(major, inv.currency);
                 if (minor <= 0) return;
-                repo.recordInvoicePayment(
-                  invoiceId: inv.id,
-                  accountId: accountId!,
-                  amountMinor: minor,
-                  method: method,
-                  reference: refCtrl.text.trim(),
-                );
+                try {
+                  repo.recordInvoicePayment(
+                    invoiceId: inv.id,
+                    accountId: accountId!,
+                    amountMinor: minor,
+                    method: method,
+                    reference: refCtrl.text.trim(),
+                  );
+                } catch (e) {
+                  showMessage(ctx, _errorText(e), error: true);
+                  return;
+                }
                 notifyDataChanged(ref);
                 Navigator.pop(ctx);
                 showMessage(context, 'Paiement enregistré.');
@@ -288,6 +303,39 @@ class _InvoicesPageState extends ConsumerState<InvoicesPage> {
         ),
       ),
     );
+  }
+
+  /// Texte lisible d'une erreur métier (sans « Bad state: » ni « Invalid argument(s): »).
+  static String _errorText(Object e) {
+    if (e is StateError) return e.message;
+    if (e is ArgumentError) return '${e.message}';
+    return 'Action impossible : $e';
+  }
+
+  Future<void> _confirmCancel(BuildContext context, Invoice inv) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Annuler ${inv.number} ?'),
+        content: Text(
+          inv.status == 'draft'
+              ? 'Le brouillon sera marqué comme annulé.'
+              : 'La facture sera annulée et ses articles remis en stock. Cette action est enregistrée dans le journal.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Garder')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Annuler la facture')),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    try {
+      ref.read(repositoryProvider).cancelInvoice(inv.id);
+      notifyDataChanged(ref);
+      showMessage(context, 'Facture ${inv.number} annulée.');
+    } catch (e) {
+      showMessage(context, _errorText(e), error: true);
+    }
   }
 
   Future<void> _openCreateInvoiceDialog(BuildContext context) async {

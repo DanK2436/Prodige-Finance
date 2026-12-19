@@ -100,6 +100,72 @@ void main() {
 
     tearDown(() => db.close());
 
+    Invoice newInvoice({required String productId, bool validate = false, String docType = 'invoice', double qty = 2}) {
+      final customer = repo.saveCustomer(const Customer(id: '', name: 'Client Beta'));
+      return repo.createInvoice(
+        docType: docType,
+        customerId: customer.id,
+        issueDate: DateTime.now(),
+        dueDate: DateTime.now().add(const Duration(days: 7)),
+        currency: 'CDF',
+        validateNow: validate,
+        lines: [
+          InvoiceLine(id: '', productId: productId, description: 'Article', quantity: qty, unitPriceMinor: 10000),
+        ],
+      );
+    }
+
+    Product newProduct() => repo.saveProduct(
+          const Product(id: '', name: 'Sac de riz', purchasePriceMinor: 5000, salePriceMinor: 10000, stockQty: 10, avgCostMinor: 5000),
+        );
+
+    double stockOf(String id) => repo.listProducts().firstWhere((p) => p.id == id).stockQty;
+
+    test('encaisser un brouillon le valide et décrémente le stock', () {
+      final product = newProduct();
+      final inv = newInvoice(productId: product.id);
+      expect(inv.status, 'draft');
+      expect(stockOf(product.id), 10);
+
+      repo.recordInvoicePayment(
+        invoiceId: inv.id, accountId: repo.listAccounts().first.id, amountMinor: 20000, method: 'Espèces',
+      );
+      expect(repo.getInvoiceById(inv.id)!.status, 'paid');
+      expect(stockOf(product.id), 8);
+    });
+
+    test('refuse un paiement supérieur au reste à payer, ou sur un devis', () {
+      final product = newProduct();
+      final inv = newInvoice(productId: product.id, validate: true);
+      final account = repo.listAccounts().first.id;
+      expect(
+        () => repo.recordInvoicePayment(invoiceId: inv.id, accountId: account, amountMinor: 20001, method: 'Espèces'),
+        throwsArgumentError,
+      );
+      final quote = newInvoice(productId: product.id, docType: 'quote');
+      expect(
+        () => repo.recordInvoicePayment(invoiceId: quote.id, accountId: account, amountMinor: 1000, method: 'Espèces'),
+        throwsStateError,
+      );
+      expect(repo.getInvoiceById(inv.id)!.paidTotalMinor, 0);
+    });
+
+    test('annuler une facture validée remet le stock ; une facture encaissée ne peut pas être annulée', () {
+      final product = newProduct();
+      final inv = newInvoice(productId: product.id, validate: true, qty: 3);
+      expect(stockOf(product.id), 7);
+      repo.cancelInvoice(inv.id);
+      expect(repo.getInvoiceById(inv.id)!.status, 'cancelled');
+      expect(stockOf(product.id), 10);
+
+      final paid = newInvoice(productId: product.id, validate: true, qty: 1);
+      repo.recordInvoicePayment(
+        invoiceId: paid.id, accountId: repo.listAccounts().first.id, amountMinor: 5000, method: 'Espèces',
+      );
+      expect(() => repo.cancelInvoice(paid.id), throwsStateError);
+      expect(stockOf(product.id), 9);
+    });
+
     test('validating an invoice decrements stock, records payment and updates dashboard', () {
       final product = repo.saveProduct(
         const Product(

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:uuid/uuid.dart';
 import '../../domain/models/entities.dart';
 import '../local/app_database.dart';
+import '../../core/utils/money.dart';
 
 class FinanceRepository {
   FinanceRepository(this._db);
@@ -849,23 +850,27 @@ class FinanceRepository {
       final inv = getInvoiceById(invoiceId);
       if (inv == null) throw StateError('Facture introuvable');
       if (inv.status != 'draft') return;
-
-      _db.raw.execute(
-        'UPDATE invoices SET status = \'sent\', updated_at = ?, sync_status = \'pending\' WHERE id = ?',
-        [now, invoiceId],
-      );
-      if (inv.docType == 'invoice' || inv.docType == 'delivery') {
-        _decrementStockForLines(invoiceId, inv.number, inv.lines, userId, now);
-      }
-      _db.logAudit(
-        userId: userId,
-        action: 'validate_invoice',
-        entity: 'invoices',
-        entityId: invoiceId,
-        before: {'status': 'draft'},
-        after: {'status': 'sent'},
-      );
+      _markSent(inv, userId, now);
     });
+  }
+
+  /// Passe un brouillon à « envoyée » et sort les articles du stock (à appeler dans une transaction).
+  void _markSent(Invoice inv, String? userId, String now) {
+    _db.raw.execute(
+      'UPDATE invoices SET status = \'sent\', updated_at = ?, sync_status = \'pending\' WHERE id = ?',
+      [now, inv.id],
+    );
+    if (inv.docType == 'invoice' || inv.docType == 'delivery') {
+      _decrementStockForLines(inv.id, inv.number, inv.lines, userId, now);
+    }
+    _db.logAudit(
+      userId: userId,
+      action: 'validate_invoice',
+      entity: 'invoices',
+      entityId: inv.id,
+      before: {'status': 'draft'},
+      after: {'status': 'sent'},
+    );
   }
 
   void _decrementStockForLines(
@@ -900,6 +905,24 @@ class FinanceRepository {
     }
   }
 
+  void _restockForLines(Invoice inv, String? userId, String nowIso) {
+    for (final line in inv.lines) {
+      if (line.productId == null) continue;
+      final prodRows = _db.raw.select('SELECT is_service, avg_cost FROM products WHERE id = ?', [line.productId]);
+      if (prodRows.isEmpty || ((prodRows.first['is_service'] as int?) ?? 0) == 1) continue;
+      final unitCost = (prodRows.first['avg_cost'] as num?)?.toInt() ?? 0;
+      _db.raw.execute(
+        'UPDATE products SET stock_qty = stock_qty + ?, updated_at = ?, sync_status = \'pending\' WHERE id = ?',
+        [line.quantity, nowIso, line.productId],
+      );
+      _db.raw.execute(
+        '''INSERT INTO stock_movements (id, product_id, type, quantity, unit_cost, reason, ref_type, ref_id, user_id, created_at)
+           VALUES (?, ?, 'in', ?, ?, ?, 'invoice', ?, ?, ?)''',
+        [_uuid.v4(), line.productId, line.quantity, unitCost, 'Annulation ${inv.number}', inv.id, userId, nowIso],
+      );
+    }
+  }
+
   /// Enregistre un paiement sur une facture et met à jour le compte de trésorerie atomiquement.
   void recordInvoicePayment({
     required String invoiceId,
@@ -913,9 +936,21 @@ class FinanceRepository {
     final now = DateTime.now().toUtc().toIso8601String();
 
     _db.runInTransaction(() {
-      final inv = getInvoiceById(invoiceId);
+      var inv = getInvoiceById(invoiceId);
       if (inv == null) throw StateError('Facture introuvable');
-      if (inv.status == 'cancelled') throw StateError('Impossible de payer une facture annulée');
+      if (inv.status == 'cancelled') throw StateError('Impossible d\'encaisser une facture annulée.');
+      if (inv.docType != 'invoice') {
+        throw StateError('Seules les factures peuvent être encaissées (convertissez d\'abord le devis en facture).');
+      }
+      final remaining = inv.totalMinor - inv.paidTotalMinor;
+      if (amountMinor > remaining) {
+        throw ArgumentError('Le montant dépasse le reste à payer (${Money.formatMinor(remaining, inv.currency)}).');
+      }
+      // Encaisser un brouillon le valide d'abord : sinon le stock ne serait jamais décrémenté.
+      if (inv.status == 'draft') {
+        _markSent(inv, userId, now);
+        inv = getInvoiceById(invoiceId)!;
+      }
 
       final nextPaid = inv.paidTotalMinor + amountMinor;
       final nextStatus = nextPaid >= inv.totalMinor ? 'paid' : 'partial';
@@ -948,11 +983,18 @@ class FinanceRepository {
     final now = DateTime.now().toUtc().toIso8601String();
     _db.runInTransaction(() {
       final inv = getInvoiceById(invoiceId);
-      if (inv == null) return;
+      if (inv == null || inv.status == 'cancelled') return;
+      if (inv.paidTotalMinor > 0) {
+        throw StateError('Cette facture a déjà été encaissée : enregistrez un remboursement avant de l\'annuler.');
+      }
       _db.raw.execute(
         'UPDATE invoices SET status = \'cancelled\', updated_at = ?, sync_status = \'pending\' WHERE id = ?',
         [now, invoiceId],
       );
+      // Une facture validée avait sorti ses articles du stock : on les y remet.
+      if (inv.status != 'draft' && (inv.docType == 'invoice' || inv.docType == 'delivery')) {
+        _restockForLines(inv, userId, now);
+      }
       _db.logAudit(
         userId: userId,
         action: 'cancel_invoice',

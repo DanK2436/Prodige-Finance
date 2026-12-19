@@ -203,7 +203,8 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   final _emailCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
-  bool _acceptedTerms = true;
+  // Consentement explicite : jamais pré-coché.
+  bool _acceptedTerms = false;
   bool _loading = false;
 
   @override
