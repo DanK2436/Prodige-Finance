@@ -434,3 +434,109 @@ describe('Prodige Finance Server — MaishaPay, Brevo, Analytics & Admin OTP', (
     assert.equal(wdData.withdrawal.provider, 'AIRTEL');
   });
 });
+
+describe('Configuration de production', () => {
+  it('refuse les secrets absents ou par défaut et accepte une configuration complète', async () => {
+    const { findProductionConfigErrors } = await import('../src/config/env.js');
+    const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const pem = privateKey.export({ type: 'pkcs8', format: 'pem' });
+    const weak = crypto.generateKeyPairSync('rsa', { modulusLength: 1024 }).privateKey.export({ type: 'pkcs8', format: 'pem' });
+
+    assert.deepEqual(findProductionConfigErrors({ NODE_ENV: 'development' }), []);
+    assert.equal(findProductionConfigErrors({ NODE_ENV: 'production' }, { hasSupabase: false }).length, 6);
+
+    const withDefaults = findProductionConfigErrors(
+      {
+        NODE_ENV: 'production',
+        LICENSE_JWT_SECRET: 'prodige-dev-license-secret-32-bytes-minimum',
+        ADMIN_JWT_SECRET: 'prodige-dev-admin-secret-32-bytes-minimum',
+        DEFAULT_ADMIN_PASSWORD: 'ProdigeFin2026',
+        MAISHAPAY_WEBHOOK_SECRET: 'whsec',
+        LICENSE_JWT_PRIVATE_KEY: weak,
+      },
+      { hasSupabase: false },
+    );
+    assert.equal(withDefaults.length, 5);
+    assert.ok(withDefaults.some((e) => e.includes('2048')));
+    assert.ok(withDefaults.some((e) => e.includes('Supabase')));
+
+    const complete = {
+      NODE_ENV: 'production',
+      LICENSE_JWT_SECRET: 'a'.repeat(64),
+      ADMIN_JWT_SECRET: 'b'.repeat(64),
+      DEFAULT_ADMIN_PASSWORD: 'Un-mot-de-passe-solide',
+      MAISHAPAY_WEBHOOK_SECRET: 'whsec',
+      LICENSE_JWT_PRIVATE_KEY: Buffer.from(pem).toString('base64'),
+    };
+    assert.deepEqual(findProductionConfigErrors(complete, { hasSupabase: true }), []);
+    assert.deepEqual(findProductionConfigErrors({ ...complete, ALLOW_LOCAL_STORE: 'true' }, { hasSupabase: false }), []);
+  });
+
+  it('refuse un webhook non signé en production quand aucun secret n\'est défini', async () => {
+    const { env } = await import('../src/config/env.js');
+    const { MaishaPayService } = await import('../src/services/maishapayService.js');
+    const service = new MaishaPayService({}, {});
+    const saved = { secret: env.maishapayWebhookSecret, nodeEnv: env.nodeEnv };
+    try {
+      env.maishapayWebhookSecret = '';
+      env.nodeEnv = 'production';
+      assert.equal(service.verifyWebhookSignature('{}', undefined), false);
+      env.nodeEnv = 'development';
+      assert.equal(service.verifyWebhookSignature('{}', undefined), true);
+    } finally {
+      env.maishapayWebhookSecret = saved.secret;
+      env.nodeEnv = saved.nodeEnv;
+    }
+  });
+});
+
+describe('Jetons de licence RS256', () => {
+  it('signe en RS256, vérifiable avec la seule clé publique, et non falsifiable', async () => {
+    const jwt = (await import('jsonwebtoken')).default;
+    const { getLicenseKeyPair, signLicenseToken, verifyLicenseToken } = await import('../src/services/licenseService.js');
+    const token = signLicenseToken({
+      license: { id: 'lic-1', user_id: 'user-1', plan_id: 'pro', status: 'active', starts_at: null, expires_at: '2030-01-01T00:00:00Z' },
+      plan: { name: 'Pro', max_devices: 2 },
+      deviceId: 'dev-1',
+    });
+
+    assert.equal(JSON.parse(Buffer.from(token.split('.')[0], 'base64url')).alg, 'RS256');
+    const { jwk, publicKey } = getLicenseKeyPair();
+    assert.equal(jwt.verify(token, publicKey, { algorithms: ['RS256'] }).planId, 'pro');
+    assert.equal(verifyLicenseToken(token).maxDevices, 2);
+    assert.ok(jwk.n && jwk.e === 'AQAB');
+
+    const [h, , sig] = token.split('.');
+    const forgedPayload = Buffer.from(JSON.stringify({ planId: 'enterprise', iss: 'prodige-finance-server' })).toString('base64url');
+    assert.throws(() => verifyLicenseToken(`${h}.${forgedPayload}.${sig}`));
+  });
+
+  it('expose la clé publique et refuse un jeton de licence comme session utilisateur', async () => {
+    const { buildApp } = await import('../src/index.js');
+    const { createStore } = await import('../src/db/store.js');
+    const { signLicenseToken } = await import('../src/services/licenseService.js');
+    const app = buildApp({ store: createStore({ persistLocal: false }), maishaPay: {} });
+    const server = await new Promise((resolve) => {
+      const srv = app.listen(0, () => resolve(srv));
+    });
+    try {
+      const base = `http://127.0.0.1:${server.address().port}`;
+      const keyRes = await fetch(`${base}/api/license/public-key`);
+      const keyData = await keyRes.json();
+      assert.equal(keyData.alg, 'RS256');
+      assert.ok(keyData.pem.includes('BEGIN PUBLIC KEY'));
+      assert.ok(!JSON.stringify(keyData).includes('PRIVATE'));
+
+      const licenseToken = signLicenseToken({
+        license: { id: 'lic-1', user_id: 'user-1', plan_id: 'pro', status: 'active' },
+        plan: { name: 'Pro', max_devices: 1 },
+      });
+      const statusRes = await fetch(`${base}/api/license/status`, {
+        headers: { Authorization: `Bearer ${licenseToken}` },
+      });
+      assert.equal(statusRes.status, 401);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});

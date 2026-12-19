@@ -16,14 +16,21 @@ Ce document complète le **Lot 8** du plan de livraison (`Lot1_Documentation/lot
 
 ---
 
-## 2. Déploiement du serveur Node.js (`server/`) + Admin Web (`admin-web/`) + Site vitrine (`website/`)
+## 2. Déploiement du serveur Node.js (`server/`) + Site vitrine (`website/`)
+
+> La console d'administration est l'application Flutter `prodige_finance_admin/` (Windows et Android) ; il n'y a pas d'interface admin web.
 
 1. Renseigner `server/.env` à partir de `server/.env.example` :
    - `NODE_ENV=production`
    - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (jamais exposée côté client)
-   - `LICENSE_JWT_SECRET` & `ADMIN_JWT_SECRET` (secrets aléatoires ≥ 32 octets)
-   - `MAISHAPAY_API_KEY`, `MAISHAPAY_WEBHOOK_SECRET`, `MAISHAPAY_SANDBOX=false`
-   - `CORS_ORIGIN=https://votre-domaine.com`
+   - `LICENSE_JWT_SECRET` & `ADMIN_JWT_SECRET` (secrets aléatoires distincts ≥ 32 octets, ex. `openssl rand -hex 32`)
+   - `LICENSE_JWT_PRIVATE_KEY` : clé RSA signant les licences, générée une seule fois avec `npm run license-keys`. Conservez le fichier `.pem` en lieu sûr : changer de clé invalide les licences hors ligne déjà émises.
+   - `DEFAULT_ADMIN_PASSWORD` (≥ 12 caractères, différent de la valeur d'exemple)
+   - `MAISHAPAY_PUBLIC_KEY`, `MAISHAPAY_SECRET_KEY`, `MAISHAPAY_WEBHOOK_SECRET`, `MAISHAPAY_SANDBOX=false`
+   - `CORS_ORIGIN=https://votre-domaine.com` (plusieurs origines séparées par des virgules si le site est sur GitHub Pages)
+   - `PUBLIC_SITE_URL` si le site vitrine est hébergé ailleurs que l'API (ex. GitHub Pages)
+
+   > En production (`NODE_ENV=production`), le serveur **refuse de démarrer** si l'un de ces secrets manque, utilise une valeur d'exemple, ou si Supabase n'est pas configuré (sauf `ALLOW_LOCAL_STORE=true`). Les webhooks MaishaPay non signés sont refusés.
 2. Lancer :
    ```bash
    cd server
@@ -53,14 +60,34 @@ Ce document complète le **Lot 8** du plan de livraison (`Lot1_Documentation/lot
    flutter build appbundle --release --obfuscate --split-debug-info=build/symbols \
      --dart-define=SUPABASE_URL=https://xxxx.supabase.co \
      --dart-define=SUPABASE_ANON_KEY=... \
-     --dart-define=API_BASE_URL=https://api.votre-domaine.com/api
+     --dart-define=API_BASE_URL=https://api.votre-domaine.com/api \
+     --dart-define=LICENSE_PUBLIC_KEY_N=... \
+     --dart-define=LICENSE_PUBLIC_KEY_E=AQAB
 
    # Windows Desktop
    flutter build windows --release \
      --dart-define=SUPABASE_URL=https://xxxx.supabase.co \
      --dart-define=SUPABASE_ANON_KEY=... \
-     --dart-define=API_BASE_URL=https://api.votre-domaine.com/api
+     --dart-define=API_BASE_URL=https://api.votre-domaine.com/api \
+     --dart-define=LICENSE_PUBLIC_KEY_N=... \
+     --dart-define=LICENSE_PUBLIC_KEY_E=AQAB
    ```
+
+   > `LICENSE_PUBLIC_KEY_N/E` sont affichées par `npm run license-keys` (et par `GET /api/license/public-key`). Elles ne sont pas secrètes. **Sans elles, une build release refuse toute licence**, car elle ne peut pas vérifier leur signature.
+
+---
+
+## 3 bis. Secrets GitHub Actions
+
+| Secret | Rôle | Obligatoire |
+|---|---|---|
+| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` | Keystore de signature Android (stable d'une version à l'autre) | Oui |
+| `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Alias et mot de passe de clé, si différents des valeurs par défaut | Non |
+| `LICENSE_PUBLIC_KEY_N`, `LICENSE_PUBLIC_KEY_E` | Clé publique de vérification des licences, embarquée dans l'app client | Oui (`N`) |
+| `API_BASE_URL` | URL de l'API (ex. `https://api.votre-domaine.com/api`), utilisée par les apps et par le site GitHub Pages | Recommandé |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Connexion Supabase de l'app client | Recommandé |
+
+Les installeurs et APK sont publiés dans les **GitHub Releases** ; seul `website/downloads/manifest.json` (liens + SHA-256) est commité.
 
 ---
 
@@ -69,6 +96,8 @@ Ce document complète le **Lot 8** du plan de livraison (`Lot1_Documentation/lot
 - [ ] RLS Supabase testée pour chaque table (lecture seule client sur `licenses` et `payments`)
 - [ ] Webhook MaishaPay validé (succès, échec, rejeu idempotent, montant falsifié rejeté)
 - [ ] Secrets `.env` absents du dépôt Git
-- [ ] Builds Android & Windows compilés avec `--obfuscate` et `--dart-define`
+- [ ] Builds Android & Windows compilés avec `--obfuscate` et `--dart-define` (dont `LICENSE_PUBLIC_KEY_N`)
+- [ ] Clé privée de licence (`license_private_key.pem`) sauvegardée hors du dépôt
+- [ ] Le serveur démarre en `NODE_ENV=production` sans erreur de configuration
 - [ ] Sauvegarde / restauration JSON testée sur un poste vierge
 - [ ] Compte administrateur protégé par mot de passe fort + 2FA TOTP activé

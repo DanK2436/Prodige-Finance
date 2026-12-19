@@ -43,3 +43,8 @@ dist/
 Thumbs.db
 .idea/
 .vscode/
+
+# Binaires compilés : publiés dans les GitHub Releases, jamais dans le dépôt
+website/downloads/**/*.exe
+website/downloads/**/*.apk
+website/downloads/**/*.zip

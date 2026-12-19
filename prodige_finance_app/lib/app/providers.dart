@@ -130,20 +130,22 @@ class SessionController extends ChangeNotifier {
     final lastVerified = await _storage.getLastVerifiedAt();
     final lastKnown = await _storage.getLastKnownUtc();
     if (token != null) {
-      final payload = LicenseEvaluator.decodeJwtPayload(token);
-      if (payload != null) {
-        final exp = DateTime.tryParse(payload['expiresAt'] as String? ?? '') ??
-            DateTime.now().toUtc().add(const Duration(days: 14));
-        return LicenseEvaluator.evaluate(
-          planId: (payload['planId'] as String?) ?? 'trial_14d',
-          planName: (payload['planName'] as String?) ?? 'Essai gratuit',
-          rawStatus: (payload['status'] as String?) ?? 'trial',
-          expiresAt: exp,
-          maxDevices: (payload['maxDevices'] as num?)?.toInt() ?? 1,
-          lastVerifiedAt: lastVerified,
-          lastKnownUtc: lastKnown,
-        );
+      final payload = LicenseEvaluator.readTrustedPayload(token);
+      if (payload == null) {
+        // Jeton falsifié ou non vérifiable : on bloque au lieu de retomber sur l'essai.
+        return LicenseEvaluator.invalidToken();
       }
+      final exp = DateTime.tryParse(payload['expiresAt'] as String? ?? '') ??
+          DateTime.now().toUtc().add(const Duration(days: 14));
+      return LicenseEvaluator.evaluate(
+        planId: (payload['planId'] as String?) ?? 'trial_14d',
+        planName: (payload['planName'] as String?) ?? 'Essai gratuit',
+        rawStatus: (payload['status'] as String?) ?? 'trial',
+        expiresAt: exp,
+        maxDevices: (payload['maxDevices'] as num?)?.toInt() ?? 1,
+        lastVerifiedAt: lastVerified,
+        lastKnownUtc: lastKnown,
+      );
     }
     return LicenseState.localTrial();
   }

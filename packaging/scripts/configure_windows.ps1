@@ -37,8 +37,14 @@ if (Test-Path $cmakeFile) {
   $cm = Get-Content $cmakeFile -Raw -Encoding UTF8
   if ($cm -notmatch '_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS') {
     $cm = $cm -replace '(project\([^)]+\))', "`$1`nadd_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)"
-    Set-Content -Path $cmakeFile -Value $cm -Encoding UTF8
   }
+  # Compatibilité avec un runtime Visual C++ < 14.40 installé sur le PC : sans cette option,
+  # std::mutex (constructeur constexpr depuis VS 17.10) fait planter l'app dans MSVCP140.dll.
+  # Complète l'embarquement du runtime fait par bundle_vc_runtime.ps1.
+  if ($cm -notmatch '_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR') {
+    $cm = $cm -replace '(project\([^)]+\))', "`$1`nadd_compile_definitions(_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR)"
+  }
+  Set-Content -Path $cmakeFile -Value $cm -Encoding UTF8
 }
 
 Write-Output "Windows branding applied in $AppDir ($AppTitle)"

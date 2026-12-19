@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import dotenv from 'dotenv';
@@ -61,6 +62,20 @@ function loadApiEnvFile() {
 
 const apiEnv = loadApiEnvFile();
 
+/** Accepte une clé PEM brute, avec des "\\n" échappés, ou encodée en base64. */
+export function normalizePem(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return '';
+  if (val.includes('-----BEGIN')) return val.replace(/\\n/g, '\n');
+  try {
+    const decoded = Buffer.from(val, 'base64').toString('utf8');
+    if (decoded.includes('-----BEGIN')) return decoded.trim();
+  } catch {
+    // ignore
+  }
+  return val;
+}
+
 const maishapayPublicKey = process.env.MAISHAPAY_PUBLIC_KEY || apiEnv.maishapayPublicKey || '';
 const maishapaySecretKey = process.env.MAISHAPAY_SECRET_KEY || apiEnv.maishapaySecretKey || '';
 const detectedLive = maishapayPublicKey.startsWith('MP-LIVEPK-') && maishapaySecretKey.startsWith('MP-LIVESK-');
@@ -69,7 +84,13 @@ export const env = {
   port: Number(process.env.PORT || 4000),
   nodeEnv: process.env.NODE_ENV || 'development',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:4000',
+  /** Liste des origines autorisées (CORS_ORIGIN accepte plusieurs valeurs séparées par des virgules). */
+  get corsOrigins() {
+    return this.corsOrigin.split(',').map((o) => o.trim()).filter(Boolean);
+  },
   publicBaseUrl: process.env.PUBLIC_BASE_URL || `http://localhost:${process.env.PORT || 4000}`,
+  /** Origine du site vitrine s'il est hébergé ailleurs que l'API (ex. GitHub Pages). Vide = même origine. */
+  publicSiteUrl: String(process.env.PUBLIC_SITE_URL || '').replace(/\/+$/, ''),
 
   supabaseUrl: process.env.SUPABASE_URL || apiEnv.supabaseUrl || '',
   supabaseAnonKey: process.env.SUPABASE_ANON_KEY || apiEnv.supabaseAnonKey || '',
@@ -82,6 +103,10 @@ export const env = {
     process.env.LICENSE_JWT_SECRET || 'prodige-dev-license-secret-32-bytes-minimum',
   adminJwtSecret:
     process.env.ADMIN_JWT_SECRET || 'prodige-dev-admin-secret-32-bytes-minimum',
+  /** Clé privée RSA (PEM) signant les jetons de licence en RS256. Générée en mémoire hors production. */
+  licensePrivateKeyPem: normalizePem(process.env.LICENSE_JWT_PRIVATE_KEY),
+  /** Autorise explicitement le stockage JSON local en production (déconseillé). */
+  allowLocalStore: process.env.ALLOW_LOCAL_STORE === 'true',
 
   maishapayPublicKey,
   maishapaySecretKey,
@@ -126,3 +151,70 @@ export const env = {
   defaultAdminEmail: process.env.DEFAULT_ADMIN_EMAIL || 'prodige@finance.com',
   defaultAdminPassword: process.env.DEFAULT_ADMIN_PASSWORD || 'ProdigeFin2026',
 };
+
+// Valeurs publiques (dépôt Git, .env.example) : jamais acceptables en production.
+const KNOWN_INSECURE_VALUES = new Set([
+  'prodige-dev-license-secret-32-bytes-minimum',
+  'prodige-dev-admin-secret-32-bytes-minimum',
+  'change-this-dev-license-secret-at-least-32-chars',
+  'change-this-dev-admin-secret-at-least-32-chars',
+  'ProdigeFin2026',
+]);
+
+/**
+ * Vérifie la configuration avant le démarrage en production.
+ * Renvoie la liste des problèmes (vide si tout est correct).
+ */
+export function findProductionConfigErrors(source = process.env, { hasSupabase = env.hasSupabase } = {}) {
+  if ((source.NODE_ENV || 'development') !== 'production') return [];
+  const errors = [];
+
+  const privateKeyPem = normalizePem(source.LICENSE_JWT_PRIVATE_KEY);
+  if (!privateKeyPem) {
+    errors.push('LICENSE_JWT_PRIVATE_KEY est obligatoire (clé RSA signant les licences, voir npm run license-keys).');
+  } else {
+    try {
+      const key = crypto.createPrivateKey(privateKeyPem);
+      const bits = key.asymmetricKeyDetails?.modulusLength || 0;
+      if (key.asymmetricKeyType !== 'rsa' || bits < 2048) {
+        errors.push('LICENSE_JWT_PRIVATE_KEY doit être une clé RSA d\'au moins 2048 bits.');
+      }
+    } catch {
+      errors.push('LICENSE_JWT_PRIVATE_KEY n\'est pas une clé privée PEM valide.');
+    }
+  }
+
+  if (!hasSupabase && source.ALLOW_LOCAL_STORE !== 'true') {
+    errors.push('Supabase n\'est pas configuré : le stockage JSON local n\'est pas fait pour la production (ALLOW_LOCAL_STORE=true pour forcer).');
+  }
+
+  for (const name of ['LICENSE_JWT_SECRET', 'ADMIN_JWT_SECRET']) {
+    const value = source[name] || '';
+    if (!value) errors.push(`${name} est obligatoire.`);
+    else if (KNOWN_INSECURE_VALUES.has(value)) errors.push(`${name} utilise une valeur par défaut publique.`);
+    else if (Buffer.byteLength(value, 'utf8') < 32) errors.push(`${name} doit faire au moins 32 octets.`);
+  }
+  if (source.LICENSE_JWT_SECRET && source.LICENSE_JWT_SECRET === source.ADMIN_JWT_SECRET) {
+    errors.push('LICENSE_JWT_SECRET et ADMIN_JWT_SECRET doivent être différents.');
+  }
+
+  const adminPassword = source.DEFAULT_ADMIN_PASSWORD || '';
+  if (!adminPassword) errors.push('DEFAULT_ADMIN_PASSWORD est obligatoire.');
+  else if (KNOWN_INSECURE_VALUES.has(adminPassword)) errors.push('DEFAULT_ADMIN_PASSWORD utilise une valeur par défaut publique.');
+  else if (adminPassword.length < 12) errors.push('DEFAULT_ADMIN_PASSWORD doit faire au moins 12 caractères.');
+
+  if (!source.MAISHAPAY_WEBHOOK_SECRET) {
+    errors.push('MAISHAPAY_WEBHOOK_SECRET est obligatoire (sinon les webhooks ne peuvent pas être authentifiés).');
+  }
+
+  return errors;
+}
+
+export function assertProductionConfig(source = process.env) {
+  const errors = findProductionConfigErrors(source);
+  if (errors.length > 0) {
+    throw new Error(
+      `Configuration de production invalide :\n- ${errors.join('\n- ')}`,
+    );
+  }
+}

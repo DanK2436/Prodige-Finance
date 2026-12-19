@@ -1,5 +1,9 @@
 import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show kReleaseMode;
+
 import '../config/app_config.dart';
+import 'license_token_verifier.dart';
 
 enum LicenseStatus {
   trial,
@@ -153,7 +157,43 @@ class LicenseEvaluator {
     );
   }
 
-  /// Décode le payload d'un jeton JWT signé émis par le serveur.
+  /// Payload d'un jeton de licence dont la signature RS256 a été vérifiée.
+  ///
+  /// Sans clé publique configurée (`LICENSE_PUBLIC_KEY_N`), la signature ne peut
+  /// pas être vérifiée : le jeton n'est alors accepté qu'en build de debug.
+  /// Renvoie `null` si le jeton est invalide, falsifié ou non vérifiable.
+  static Map<String, dynamic>? readTrustedPayload(
+    String token, {
+    LicenseTokenVerifier? verifier,
+    bool allowUnverified = !kReleaseMode,
+  }) {
+    final effectiveVerifier = verifier ??
+        (AppConfig.hasLicensePublicKey
+            ? LicenseTokenVerifier(
+                modulusB64Url: AppConfig.licensePublicKeyN,
+                exponentB64Url: AppConfig.licensePublicKeyE,
+              )
+            : null);
+    if (effectiveVerifier != null) return effectiveVerifier.verify(token);
+    return allowUnverified ? decodeJwtPayload(token) : null;
+  }
+
+  /// État bloquant pour un jeton présent mais invalide : écriture interdite
+  /// jusqu'à la prochaine vérification en ligne, qui remplacera le jeton.
+  static LicenseState invalidToken({DateTime? now}) {
+    final current = (now ?? DateTime.now()).toUtc();
+    return LicenseState(
+      planId: 'invalid',
+      planName: 'Licence non vérifiée',
+      status: LicenseStatus.expired,
+      expiresAt: current,
+      maxDevices: 1,
+      offlineDaysRemaining: 0,
+    );
+  }
+
+  /// Décode le payload d'un jeton JWT SANS vérifier sa signature.
+  /// Ne jamais s'en servir seul pour accorder des droits : voir [readTrustedPayload].
   static Map<String, dynamic>? decodeJwtPayload(String token) {
     final parts = token.split('.');
     if (parts.length != 3) return null;

@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
-import { env } from './config/env.js';
+import { assertProductionConfig, env } from './config/env.js';
 import { createStore } from './db/store.js';
 import { apiRateLimiter } from './middleware/security.js';
 import { createAdminRouter } from './routes/admin.js';
@@ -38,7 +38,7 @@ export function buildApp({
       },
     }),
   );
-  app.use(cors({ origin: env.corsOrigin, credentials: true }));
+  app.use(cors({ origin: env.corsOrigins, credentials: true }));
   app.use(cookieParser());
   app.use(
     express.json({
@@ -85,6 +85,15 @@ export function buildApp({
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    assertProductionConfig();
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
+  if (env.nodeEnv === 'production' && env.maishapaySandbox) {
+    console.warn('ATTENTION : MAISHAPAY_SANDBOX=true en production — les montants des webhooks ne sont pas revérifiés auprès de MaishaPay.');
+  }
   const app = buildApp();
   app.listen(env.port, () => {
     console.log(`Prodige Finance server listening on http://localhost:${env.port}`);

@@ -375,7 +375,10 @@ export class MaishaPayService {
   }
 
   verifyWebhookSignature(rawBody, signatureHeader) {
-    if (!env.maishapayWebhookSecret) return true;
+    if (!env.maishapayWebhookSecret) {
+      // Sans secret, la signature ne peut pas être vérifiée : toléré uniquement hors production.
+      return env.nodeEnv !== 'production';
+    }
     if (!signatureHeader) return false;
     const expected = crypto
       .createHmac('sha256', env.maishapayWebhookSecret)

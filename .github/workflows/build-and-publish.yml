@@ -49,6 +49,7 @@ jobs:
           cd ../prodige_finance_admin
           flutter pub get
           flutter analyze --no-fatal-infos
+          flutter test
 
   build-windows:
     needs: test-and-analyze
@@ -83,8 +84,14 @@ jobs:
           SUPA_URL: ${{ secrets.SUPABASE_URL }}
           SUPA_ANON: ${{ secrets.SUPABASE_ANON_KEY }}
           API_URL: ${{ secrets.API_BASE_URL }}
+          LIC_N: ${{ secrets.LICENSE_PUBLIC_KEY_N }}
+          LIC_E: ${{ secrets.LICENSE_PUBLIC_KEY_E }}
           CL: /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
         run: |
+          if (-not $env:LIC_N) {
+            Write-Output "::error::Secret LICENSE_PUBLIC_KEY_N requis : sans lui, l'app client refuse toute licence en release (voir npm run license-keys)."
+            exit 1
+          }
           $root = Get-Location
           New-Item -ItemType Directory -Force -Path dist/client/windows, dist/admin/windows | Out-Null
 
@@ -92,6 +99,8 @@ jobs:
           if ($env:SUPA_URL) { $clientDefines += "--dart-define=SUPABASE_URL=$($env:SUPA_URL)" }
           if ($env:SUPA_ANON) { $clientDefines += "--dart-define=SUPABASE_ANON_KEY=$($env:SUPA_ANON)" }
           if ($env:API_URL) { $clientDefines += "--dart-define=API_BASE_URL=$($env:API_URL)" }
+          $clientDefines += "--dart-define=LICENSE_PUBLIC_KEY_N=$($env:LIC_N)"
+          if ($env:LIC_E) { $clientDefines += "--dart-define=LICENSE_PUBLIC_KEY_E=$($env:LIC_E)" }
 
           # --- Client Windows ---
           Set-Location "$root\prodige_finance_app"
@@ -103,6 +112,7 @@ jobs:
             -IconSource "$root\packaging\icons\app_icon.ico"
           flutter pub get
           flutter build windows --release @clientDefines
+          & "$root\packaging\scripts\bundle_vc_runtime.ps1" -ReleaseDir "$root\prodige_finance_app\build\windows\x64\runner\Release"
           Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "$root\dist\client\windows\ProdigeFinance-Client-Windows.zip" -Force
 
           # --- Admin Windows ---
@@ -118,6 +128,7 @@ jobs:
             -IconSource "$root\packaging\icons\admin_icon.ico"
           flutter pub get
           flutter build windows --release @adminDefines
+          & "$root\packaging\scripts\bundle_vc_runtime.ps1" -ReleaseDir "$root\prodige_finance_admin\build\windows\x64\runner\Release"
           Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "$root\dist\admin\windows\ProdigeFinance-Admin-Windows.zip" -Force
 
       - name: Compile Professional Windows Installers (.exe via Inno Setup 6)
@@ -166,20 +177,22 @@ jobs:
           KEY_ALIAS_VAL: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS_VAL: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
+          # Un keystore stable est indispensable : une signature différente empêche
+          # l'installation des mises à jour par-dessus les APK déjà distribués.
+          if [ -z "${KEYSTORE_B64:-}" ] || [ -z "${KEYSTORE_PASS:-}" ]; then
+            echo "::error::Secrets ANDROID_KEYSTORE_BASE64 et ANDROID_KEYSTORE_PASSWORD requis pour signer les APK de release."
+            exit 1
+          fi
           mkdir -p packaging/keystore
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > packaging/keystore/prodige-release.jks
-            KS_PASS="$KEYSTORE_PASS"
-            K_ALIAS="${KEY_ALIAS_VAL:-prodigefinance}"
-            K_PASS="${KEY_PASS_VAL:-$KEYSTORE_PASS}"
-          else
-            KS_PASS="ProdigeKey2026!"
-            K_ALIAS="prodigefinance"
-            K_PASS="ProdigeKey2026!"
-            keytool -genkeypair -v -keystore packaging/keystore/prodige-release.jks \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -alias "$K_ALIAS" -storepass "$KS_PASS" -keypass "$K_PASS" \
-              -dname "CN=Prodige Finance, O=Prodige Finance, L=Kinshasa, C=CD"
+          echo "$KEYSTORE_B64" | base64 -d > packaging/keystore/prodige-release.jks
+          KS_PASS="$KEYSTORE_PASS"
+          K_ALIAS="${KEY_ALIAS_VAL:-prodigefinance}"
+          K_PASS="${KEY_PASS_VAL:-$KEYSTORE_PASS}"
+          if ! keytool -list -keystore packaging/keystore/prodige-release.jks \
+               -storepass "$KS_PASS" -alias "$K_ALIAS" > /dev/null; then
+            echo "::error::Keystore illisible, mot de passe incorrect ou alias '$K_ALIAS' introuvable."
+            exit 1
           fi
           cat <<EOF > packaging/keystore/key.properties
           storePassword=$KS_PASS
@@ -199,7 +212,13 @@ jobs:
           SUPA_URL: ${{ secrets.SUPABASE_URL }}
           SUPA_ANON: ${{ secrets.SUPABASE_ANON_KEY }}
           API_URL: ${{ secrets.API_BASE_URL }}
+          LIC_N: ${{ secrets.LICENSE_PUBLIC_KEY_N }}
+          LIC_E: ${{ secrets.LICENSE_PUBLIC_KEY_E }}
         run: |
+          if [ -z "${LIC_N:-}" ]; then
+            echo "::error::Secret LICENSE_PUBLIC_KEY_N requis : sans lui, l'app client refuse toute licence en release (voir npm run license-keys)."
+            exit 1
+          fi
           ROOT_DIR="$PWD"
           mkdir -p dist/client/android dist/admin/android
 
@@ -207,6 +226,8 @@ jobs:
           [ -n "$SUPA_URL" ] && CLIENT_DEFINES+=("--dart-define=SUPABASE_URL=$SUPA_URL")
           [ -n "$SUPA_ANON" ] && CLIENT_DEFINES+=("--dart-define=SUPABASE_ANON_KEY=$SUPA_ANON")
           [ -n "$API_URL" ] && CLIENT_DEFINES+=("--dart-define=API_BASE_URL=$API_URL")
+          CLIENT_DEFINES+=("--dart-define=LICENSE_PUBLIC_KEY_N=$LIC_N")
+          [ -n "$LIC_E" ] && CLIENT_DEFINES+=("--dart-define=LICENSE_PUBLIC_KEY_E=$LIC_E")
 
           # --- Client APK ---
           cd "$ROOT_DIR/prodige_finance_app"
@@ -255,6 +276,8 @@ jobs:
           path: website/downloads/
 
       - name: Generate downloads manifest.json with SHA-256
+        env:
+          RELEASE_TAG: v1.0.${{ github.run_number }}
         run: |
           node -e '
             const fs = require("fs");
@@ -274,7 +297,8 @@ jobs:
               artifacts[key] = {
                 label: cfg.label,
                 fileName: path.basename(cfg.rel),
-                downloadUrl: "/downloads/" + cfg.rel,
+                // Les binaires sont hébergés dans la GitHub Release, pas dans le dépôt.
+                downloadUrl: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${process.env.RELEASE_TAG}/${path.basename(cfg.rel)}`,
                 platform: cfg.platform,
                 available: exists,
                 sizeBytes: buf ? buf.length : 0,
@@ -282,7 +306,7 @@ jobs:
               };
             }
             const manifest = {
-              version: process.env.GITHUB_REF_NAME || "1.0.0",
+              version: process.env.RELEASE_TAG,
               generatedAt: new Date().toISOString(),
               source: "github-actions",
               commit: process.env.GITHUB_SHA,
@@ -306,12 +330,12 @@ jobs:
             website/downloads/admin/android/ProdigeFinance-Admin.apk
             website/downloads/manifest.json
 
-      - name: Commit published download binaries & manifest to website/downloads
+      - name: Commit downloads manifest (binaries stay in the GitHub Release)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add website/downloads/
-          git diff --staged --quiet || (git commit -m "chore(release): publish compiled installers & APKs [skip ci]" && git pull --rebase origin "${GITHUB_REF_NAME:-main}" && git push)
+          git add website/downloads/manifest.json
+          git diff --staged --quiet || (git commit -m "chore(release): update downloads manifest [skip ci]" && git pull --rebase origin "${GITHUB_REF_NAME:-main}" && git push)
 
   deploy-github-pages:
     needs: publish-to-website-downloads
@@ -326,6 +350,18 @@ jobs:
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+
+      - name: Point website to the API origin
+        env:
+          API_URL: ${{ secrets.API_BASE_URL }}
+        run: |
+          if [ -z "${API_URL:-}" ]; then
+            echo "::warning::Secret API_BASE_URL absent : le site GitHub Pages ne pourra pas joindre l'API (paiement, contact, tarifs)."
+            exit 0
+          fi
+          API_ORIGIN=$(node -e 'console.log(new URL(process.argv[1]).origin)' "$API_URL")
+          printf "window.PF_CONFIG = {\n  apiBase: '%s',\n};\n" "$API_ORIGIN" > website/js/config.js
+          cat website/js/config.js
 
       - name: Upload website artifact for GitHub Pages
         uses: actions/upload-pages-artifact@v3

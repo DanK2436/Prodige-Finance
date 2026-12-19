@@ -1,9 +1,15 @@
 import { Router } from 'express';
-import { signLicenseToken } from '../services/licenseService.js';
+import { getLicenseKeyPair, signLicenseToken } from '../services/licenseService.js';
 import { requireUserAuth } from '../middleware/security.js';
 
 export function createLicenseRouter(store) {
   const router = Router();
+
+  // Clé publique de vérification des licences (aucun secret : à embarquer dans l'app).
+  router.get('/public-key', (_req, res) => {
+    const { jwk, publicKeyPem } = getLicenseKeyPair();
+    res.json({ alg: 'RS256', jwk, pem: publicKeyPem });
+  });
 
   router.get('/plans', async (_req, res, next) => {
     try {

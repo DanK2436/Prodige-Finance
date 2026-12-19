@@ -218,8 +218,15 @@ class LocalStore {
         if (!parsed.admin_withdrawals) parsed.admin_withdrawals = [];
         if (!parsed.analytics_events) parsed.analytics_events = [];
         return parsed;
-      } catch {
-        // fallback
+      } catch (err) {
+        // Ne jamais écraser silencieusement des données illisibles : on les met de côté.
+        const backup = `${LOCAL_DB_FILE}.corrupt-${Date.now()}`;
+        try {
+          fs.renameSync(LOCAL_DB_FILE, backup);
+        } catch {
+          // ignore
+        }
+        console.error(`Stockage local illisible (${err.message}) : copie conservée dans ${backup}`);
       }
     }
     const fresh = createInitialLocalState();
@@ -230,7 +237,11 @@ class LocalStore {
   _save(state = this.state) {
     if (!this.persistToDisk) return;
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(LOCAL_DB_FILE, JSON.stringify(state, null, 2), 'utf8');
+    // Écriture atomique : fichier temporaire puis renommage. Un arrêt brutal en pleine
+    // écriture ne laisse jamais un JSON tronqué (qui ferait repartir sur un état vierge).
+    const tmpFile = `${LOCAL_DB_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(state, null, 2), 'utf8');
+    fs.renameSync(tmpFile, LOCAL_DB_FILE);
   }
 
   async listPlans() {

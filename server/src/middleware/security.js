@@ -54,7 +54,8 @@ export function requireUserAuth(store) {
         return next();
       }
 
-      const decoded = jwt.verify(token, env.licenseJwtSecret);
+      // HS256 uniquement : un jeton de licence (RS256) ne doit jamais servir de session utilisateur.
+      const decoded = jwt.verify(token, env.licenseJwtSecret, { algorithms: ['HS256'] });
       req.user = { id: decoded.sub };
       return next();
     } catch {

@@ -1,3 +1,14 @@
+// Base de l'API (voir js/config.js) : vide = même origine que le site.
+const PF_API_BASE = String((window.PF_CONFIG && window.PF_CONFIG.apiBase) || '').replace(/\/+$/, '');
+const apiUrl = (path) => PF_API_BASE + path;
+const PF_API_ORIGIN = (() => {
+  try {
+    return PF_API_BASE ? new URL(PF_API_BASE).origin : window.location.origin;
+  } catch {
+    return window.location.origin;
+  }
+})();
+
 // Mobile navigation drawer
 const mobileMenuBtn = document.getElementById('mobileMenuBtn');
 const mobileNavDrawer = document.getElementById('mobileNavDrawer');
@@ -46,7 +57,7 @@ if (contactForm && contactStatus) {
     };
     contactStatus.textContent = 'Envoi en cours...';
     try {
-      const res = await fetch('/api/contact', {
+      const res = await fetch(apiUrl('/api/contact'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -66,7 +77,7 @@ const downloadsGrid = document.getElementById('downloadsGrid');
 if (downloadsGrid) {
   (async () => {
     try {
-      const res = await fetch('/api/releases');
+      const res = await fetch(apiUrl('/api/releases'));
       const manifest = res.ok ? await res.json() : await (await fetch('downloads/manifest.json')).json();
       const meta = document.getElementById('releaseMeta');
       if (meta) {
@@ -494,7 +505,7 @@ if (checkoutModal) {
   async function pollPaymentStatus() {
     if (!activeReference) return;
     try {
-      const res = await fetch(`/api/payments/public-status/${encodeURIComponent(activeReference)}`);
+      const res = await fetch(apiUrl(`/api/payments/public-status/${encodeURIComponent(activeReference)}`));
       if (!res.ok) return;
       const st = await res.json();
       if (st.status === 'paid') {
@@ -546,8 +557,8 @@ if (checkoutModal) {
   (async () => {
     try {
       const [cfgRes, plansRes] = await Promise.all([
-        fetch('/api/payments/config'),
-        fetch('/api/license/plans'),
+        fetch(apiUrl('/api/payments/config')),
+        fetch(apiUrl('/api/license/plans')),
       ]);
       if (cfgRes.ok) {
         const cfg = await cfgRes.json();
@@ -641,7 +652,7 @@ if (checkoutModal) {
   });
 
   window.addEventListener('message', (event) => {
-    if (event.origin !== window.location.origin) return;
+    if (event.origin !== window.location.origin && event.origin !== PF_API_ORIGIN) return;
     if (event.data && event.data.type === 'PF_CARD_RETURN' && event.data.reference) {
       activeReference = event.data.reference;
       pollPaymentStatus();
@@ -748,7 +759,7 @@ if (checkoutModal) {
             email: emailInput.value.trim(),
           };
 
-      const res = await fetch('/api/payments/public-checkout', {
+      const res = await fetch(apiUrl('/api/payments/public-checkout'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

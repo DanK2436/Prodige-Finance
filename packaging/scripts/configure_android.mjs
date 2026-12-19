@@ -95,15 +95,36 @@ if (fs.existsSync(gradleKts)) {
   fs.writeFileSync(gradleGroovy, gr, 'utf8');
 }
 
-// 4. Forcer compileSdk = 36 sur tous les plugins Android (ex. :file_picker vs flutter_plugin_android_lifecycle)
+// 4. Forcer compileSdk >= 36 sur tous les plugins Android.
+//    Ex. : file_picker fixe compileSdk = 34 dans son propre build.gradle, alors que
+//    flutter_plugin_android_lifecycle exige 36 (échec checkReleaseAarMetadata).
+//    finalizeDsl (API officielle d'AGP) s'exécute APRÈS le build.gradle du plugin et
+//    AVANT le verrouillage de sa configuration : c'est le seul moment fiable pour
+//    écraser sa valeur (un simple configure, ou afterEvaluate, passe trop tôt ou trop tard).
 const rootGradleKts = path.join(appDir, 'android', 'build.gradle.kts');
 if (fs.existsSync(rootGradleKts)) {
   let rootKts = fs.readFileSync(rootGradleKts, 'utf8');
-  if (!rootKts.includes('com.android.build.gradle.LibraryExtension')) {
-    rootKts = rootKts.replace(
-      'subprojects {',
-      `subprojects {\n    plugins.withId("com.android.library") {\n        extensions.configure<com.android.build.gradle.LibraryExtension> {\n            compileSdk = 36\n        }\n    }`,
-    );
+  // Marqueur unique : le script peut être relancé sans dupliquer le bloc.
+  const marker = '// prodige:force-compileSdk-36-finalizeDsl';
+  const block = [
+    `    ${marker}`,
+    '    plugins.withId("com.android.library") {',
+    '        extensions.configure<com.android.build.api.variant.LibraryAndroidComponentsExtension> {',
+    '            finalizeDsl { android ->',
+    '                if ((android.compileSdk ?: 0) < 36) {',
+    '                    android.compileSdk = 36',
+    '                }',
+    '            }',
+    '        }',
+    '    }',
+  ].join('\n');
+  if (!rootKts.includes(marker)) {
+    // Retire les versions précédentes de ce patch, avec ou sans afterEvaluate.
+    rootKts = rootKts
+      .replace(/\n {4}\/\/ prodige:force-compileSdk-36\n {4}plugins\.withId\("com\.android\.library"\) \{\n {8}afterEvaluate \{\n[\s\S]*?\n {8}\}\n {4}\}/, '')
+      .replace(/\n {4}plugins\.withId\("com\.android\.library"\) \{\n {8}afterEvaluate \{\n {12}extensions\.configure<com\.android\.build\.gradle\.LibraryExtension> \{\n[\s\S]*?\n {8}\}\n {4}\}/, '')
+      .replace(/\n {4}plugins\.withId\("com\.android\.library"\) \{\n {8}extensions\.configure<com\.android\.build\.gradle\.LibraryExtension> \{\n {12}compileSdk = 36\n {8}\}\n {4}\}/, '');
+    rootKts = rootKts.replace('subprojects {', `subprojects {\n${block}`);
     fs.writeFileSync(rootGradleKts, rootKts, 'utf8');
   }
 }

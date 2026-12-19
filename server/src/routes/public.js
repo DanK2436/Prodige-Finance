@@ -32,6 +32,11 @@ export function createPublicRouter(store, brevoService) {
         const art = manifest.artifacts[key];
         if (!art) continue;
         const clone = { ...art };
+        // Lien absolu (GitHub Release) : la disponibilité vient du manifest généré par la CI.
+        if (/^https?:\/\//.test(String(clone.downloadUrl || ''))) {
+          publicArtifacts[key] = clone;
+          continue;
+        }
         const rel = String(clone.downloadUrl || '').replace(/^\/downloads\//, '');
         const abs = path.join(DOWNLOADS_DIR, rel);
         if (rel && fs.existsSync(abs)) {

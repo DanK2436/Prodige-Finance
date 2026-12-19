@@ -6,6 +6,7 @@ import {
   PAYMENT_COUNTRIES,
   PAYMENT_PROVIDERS,
 } from '../config/paymentProviders.js';
+import { env } from '../config/env.js';
 import { requireUserAuth, validateBody } from '../middleware/security.js';
 
 const ALL_PROVIDER_IDS = ['AIRTEL', 'ORANGE', 'MPESA', 'MTN', 'MOOV', 'WAVE', 'MASTERCARD', 'VISA'];
@@ -158,14 +159,18 @@ export function createPaymentsRouter(store, maishaPay) {
     const targetUrl = reference
       ? `${safeReturnTo}${sep}paymentRef=${encodeURIComponent(reference)}`
       : safeReturnTo;
-    const escapedTarget = targetUrl.replace(/"/g, '&quot;');
+    // Site hébergé ailleurs (PUBLIC_SITE_URL) : retour vers ce site, message limité à son origine.
+    const siteBase = env.publicSiteUrl;
+    const absoluteTarget = siteBase ? `${siteBase}${targetUrl}` : targetUrl;
+    const escapedTarget = absoluteTarget.replace(/"/g, '&quot;');
+    const siteOrigin = siteBase ? new URL(siteBase).origin : '';
     const escapedRef = reference.replace(/[<>"'&]/g, '');
 
     return res.type('html').send(`<!DOCTYPE html>
 <html lang="fr">
 <head><meta charset="utf-8"><title>Retour Paiement — Prodige Finance</title></head>
 <body style="font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;background:#f2f5f1;color:#042c24">
-  <div id="cardReturnBox" data-reference="${escapedRef}" data-target="${escapedTarget}" style="text-align:center;padding:24px">
+  <div id="cardReturnBox" data-reference="${escapedRef}" data-target="${escapedTarget}" data-origin="${siteOrigin}" style="text-align:center;padding:24px">
     <p>Retour à la page précédente...</p>
     <a href="${escapedTarget}">Afficher le statut du paiement</a>
   </div>
