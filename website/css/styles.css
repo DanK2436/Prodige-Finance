@@ -647,6 +647,8 @@ label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 14px; }
 }
 
 @media (max-width: 560px) {
+  /* En-tête : le menu donne accès aux téléchargements, le bouton ferait déborder la barre. */
+  .nav-actions .btn { display: none; }
   .app-body { grid-template-columns: 1fr; min-height: 0; }
   .app-rail { display: none; }
   .app-kpis { grid-template-columns: 1fr; }

@@ -13,8 +13,19 @@ const PF_API_ORIGIN = (() => {
 const mobileMenuBtn = document.getElementById('mobileMenuBtn');
 const mobileNavDrawer = document.getElementById('mobileNavDrawer');
 if (mobileMenuBtn && mobileNavDrawer) {
-  mobileMenuBtn.addEventListener('click', () => {
-    mobileNavDrawer.classList.toggle('open');
+  // État lisible par les lecteurs d'écran, fermeture au clavier (Échap).
+  mobileMenuBtn.setAttribute('aria-controls', 'mobileNavDrawer');
+  mobileMenuBtn.setAttribute('aria-expanded', 'false');
+  const setOpen = (open) => {
+    mobileNavDrawer.classList.toggle('open', open);
+    mobileMenuBtn.setAttribute('aria-expanded', String(open));
+  };
+  mobileMenuBtn.addEventListener('click', () => setOpen(!mobileNavDrawer.classList.contains('open')));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && mobileNavDrawer.classList.contains('open')) {
+      setOpen(false);
+      mobileMenuBtn.focus();
+    }
   });
 }
 
