@@ -39,6 +39,8 @@ class AppTheme {
       brightness: b,
       colorScheme: scheme,
       scaffoldBackgroundColor: d ? AppColors.dBg : AppColors.bg,
+      // Police par défaut de tout texte sans style explicite (boutons, puces, menus…).
+      fontFamily: AppTypography.body,
       textTheme: AppTypography.textTheme(scheme.onSurface),
       dividerColor: scheme.outline,
       appBarTheme: AppBarTheme(

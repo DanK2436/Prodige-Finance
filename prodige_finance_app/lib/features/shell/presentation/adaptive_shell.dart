@@ -46,7 +46,6 @@ class AdaptiveShell extends ConsumerWidget {
     final width = MediaQuery.sizeOf(context).width;
     final mobile = width < 600;
     final extended = width >= 1024;
-    final pendingSync = ref.read(repositoryProvider).pendingSyncCount();
     final themeMode = ref.watch(themeModeProvider);
     final currentTitle = _desktopNav.firstWhere(
       (n) => n.branchIndex == shell.currentIndex,
@@ -57,23 +56,26 @@ class AdaptiveShell extends ConsumerWidget {
       title: Text(currentTitle),
       shape: Border(bottom: BorderSide(color: context.borderColor)),
       actions: [
-        Padding(
-          padding: const EdgeInsets.only(right: 4),
-          child: ActionChip(
-            visualDensity: VisualDensity.compact,
-            avatar: Icon(
-              pendingSync > 0 ? Icons.sync_rounded : Icons.cloud_done_outlined,
-              size: 16,
-              color: pendingSync > 0 ? context.warningColor : context.successColor,
+        // État exact : les données sont enregistrées sur l'appareil (il n'y a pas encore de
+        // synchronisation cloud ; l'ancien libellé « Synchronisé » laissait croire le contraire).
+        if (mobile)
+          IconButton(
+            tooltip: 'Données enregistrées sur cet appareil',
+            icon: Icon(Icons.offline_pin_outlined, color: context.successColor),
+            onPressed: () => showMessage(context, 'Vos données sont enregistrées sur cet appareil.'),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Tooltip(
+              message: 'Chaque opération est enregistrée immédiatement, même sans connexion.',
+              child: Chip(
+                visualDensity: VisualDensity.compact,
+                avatar: Icon(Icons.offline_pin_outlined, size: 16, color: context.successColor),
+                label: const Text('Enregistré sur l\'appareil'),
+              ),
             ),
-            label: Text(pendingSync > 0 ? '$pendingSync en attente' : 'Synchronisé'),
-            onPressed: () {
-              ref.read(repositoryProvider).markSyncCompleted();
-              notifyDataChanged(ref);
-              showMessage(context, 'Synchronisation locale effectuée.');
-            },
           ),
-        ),
         IconButton(
           tooltip: themeMode == ThemeMode.dark ? 'Mode clair' : 'Mode sombre',
           icon: Icon(themeMode == ThemeMode.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
