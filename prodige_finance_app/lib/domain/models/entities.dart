@@ -422,6 +422,7 @@ class DashboardSummary {
     required this.revenueMinor,
     required this.expensesMinor,
     required this.netProfitMinor,
+    this.costOfGoodsMinor = 0,
     required this.receivablesMinor,
     required this.payablesMinor,
     required this.stockValueMinor,
@@ -436,6 +437,9 @@ class DashboardSummary {
   final int revenueMinor;
   final int expensesMinor;
   final int netProfitMinor;
+
+  /// Coût d'achat des marchandises vendues (CMP au moment de la vente).
+  final int costOfGoodsMinor;
   final int receivablesMinor;
   final int payablesMinor;
   final int stockValueMinor;

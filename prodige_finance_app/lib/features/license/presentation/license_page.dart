@@ -442,11 +442,16 @@ class _PlanCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (recommended)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 8),
-                child: StatusPill(label: 'Recommandé', backgroundColor: AppColors.pale, foregroundColor: AppColors.forest),
-              ),
+            // Même hauteur réservée sur toutes les cartes : titres, prix et boutons restent alignés.
+            SizedBox(
+              height: 32,
+              child: recommended
+                  ? const Align(
+                      alignment: Alignment.topLeft,
+                      child: StatusPill(label: 'Recommandé', backgroundColor: AppColors.pale, foregroundColor: AppColors.forest),
+                    )
+                  : null,
+            ),
             Text(title, style: t.titleMedium),
             const SizedBox(height: 6),
             Text(priceLabel, style: t.headlineMedium?.copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w800)),

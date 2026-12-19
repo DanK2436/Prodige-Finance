@@ -67,6 +67,15 @@ class ReportsPage extends ConsumerWidget {
               Text('Compte de résultat simplifié', style: t.titleMedium),
               const SizedBox(height: 12),
               _ReportLine(label: 'Chiffre d\'affaires validé', value: Money.formatMinor(summary.revenueMinor, company.currency), highlight: true),
+              _ReportLine(
+                label: 'Coût d\'achat des marchandises vendues',
+                value: '−${Money.formatMinor(summary.costOfGoodsMinor, company.currency)}',
+                isNegative: true,
+              ),
+              _ReportLine(
+                label: 'Marge brute',
+                value: Money.formatMinor(summary.revenueMinor - summary.costOfGoodsMinor, company.currency),
+              ),
               _ReportLine(label: 'Total des dépenses', value: '−${Money.formatMinor(summary.expensesMinor, company.currency)}', isNegative: true),
               const Divider(),
               _ReportLine(

@@ -155,6 +155,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                     currency: currency,
                     variant: KpiVariant.green,
                     trend: 'up',
+                    footnote: 'Factures validées',
                   ),
                 ),
                 SizedBox(
@@ -165,6 +166,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                     currency: currency,
                     variant: KpiVariant.dark,
                     trend: 'down',
+                    footnote: 'Charges de la période',
                   ),
                 ),
                 SizedBox(
@@ -175,6 +177,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                     currency: currency,
                     variant: KpiVariant.mint,
                     trend: summary.netProfitMinor >= 0 ? 'up' : 'down',
+                    // Sinon on croit lire « chiffre d'affaires − dépenses ».
+                    footnote: 'Après coût des ventes',
                   ),
                 ),
                 SizedBox(

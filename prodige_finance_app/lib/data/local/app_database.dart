@@ -478,6 +478,14 @@ class AppDatabase {
            VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?)''',
         [_uuid.v4(), invId, inv.$7, inv.$8, inv.$9, inv.$10, inv.$5],
       );
+      // Sortie de stock valorisée au CMP : alimente le coût des marchandises vendues.
+      final cost = _db.select('SELECT avg_cost FROM products WHERE id = ?', [inv.$7]);
+      final unitCost = cost.isEmpty ? 0 : ((cost.first['avg_cost'] as num?) ?? 0).toInt();
+      _db.execute(
+        '''INSERT INTO stock_movements (id, product_id, type, quantity, unit_cost, reason, ref_type, ref_id, created_at)
+           VALUES (?, ?, 'out', ?, ?, ?, 'invoice', ?, ?)''',
+        [_uuid.v4(), inv.$7, inv.$9, unitCost, 'Facture ${inv.$1}', invId, nowIso],
+      );
       if (inv.$6 > 0) {
         _db.execute(
           '''INSERT INTO payments (id, invoice_id, account_id, amount, method, paid_at, reference, created_at)

@@ -288,6 +288,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
               LinearProgressIndicator(
                 value: strength,
                 minHeight: 6,
+                backgroundColor: context.borderColor,
                 borderRadius: BorderRadius.circular(99),
                 color: strength >= 0.7 ? context.successColor : (strength >= 0.4 ? context.warningColor : context.errorColor),
               ),

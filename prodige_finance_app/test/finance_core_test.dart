@@ -139,6 +139,19 @@ void main() {
       expect(repo.listAccounts().firstWhere((a) => a.id == cash.id).balanceMinor, 0);
     });
 
+    test('le résultat net déduit le coût d\'achat des marchandises vendues', () {
+      final product = newProduct(); // CMP 5 000, prix de vente 10 000
+      newInvoice(productId: product.id, validate: true, qty: 4); // CA 40 000, coût 20 000
+      repo.createExpense(date: DateTime.now(), amountMinor: 3000);
+      final s = repo.getDashboardSummary(
+        from: DateTime.now().subtract(const Duration(days: 1)),
+        to: DateTime.now().add(const Duration(days: 1)),
+      );
+      expect(s.revenueMinor, 40000);
+      expect(s.costOfGoodsMinor, 20000);
+      expect(s.netProfitMinor, 40000 - 20000 - 3000);
+    });
+
     test('encaisser un brouillon le valide et décrémente le stock', () {
       final product = newProduct();
       final inv = newInvoice(productId: product.id);
@@ -248,7 +261,9 @@ void main() {
       );
       expect(dash.revenueMinor, 75000);
       expect(dash.expensesMinor, 15000);
-      expect(dash.netProfitMinor, 60000);
+      // CA 75 000 - coût des marchandises (3 × CMP 10 000) - dépenses 15 000
+      expect(dash.costOfGoodsMinor, 30000);
+      expect(dash.netProfitMinor, 30000);
     });
 
     test('receiving purchase updates stock and weighted average cost (CMP)', () {

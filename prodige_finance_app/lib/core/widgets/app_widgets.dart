@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../theme/app_colors.dart';
 
@@ -137,7 +138,27 @@ class AuthScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: showBack ? AppBar(backgroundColor: Colors.transparent) : null,
+      // La forme décorative passe sous la barre (sinon elle était coupée net à son bord).
+      extendBodyBehindAppBar: true,
+      appBar: showBack
+          ? AppBar(
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              // Retour explicite : ces écrans sont ouverts avec go(), sans écran précédent à dépiler.
+              leading: IconButton(
+                tooltip: 'Retour',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () {
+                  final nav = Navigator.of(context);
+                  if (nav.canPop()) {
+                    nav.pop();
+                  } else {
+                    GoRouter.of(context).go('/welcome');
+                  }
+                },
+              ),
+            )
+          : null,
       body: Stack(
         children: [
           Positioned(

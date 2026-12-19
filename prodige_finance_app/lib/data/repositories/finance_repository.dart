@@ -196,6 +196,22 @@ class FinanceRepository {
     ).first;
     final expensesMinor = (expRow['exp'] as num?)?.toInt() ?? 0;
 
+    // Coût des marchandises vendues : sorties de stock des factures de la période, valorisées
+    // au CMP du moment de la vente. Les achats de stock ne sont pas des dépenses : sans ce
+    // coût, le résultat net serait égal au chiffre d'affaires moins les seules charges.
+    final cogsRow = _db.raw.select(
+      '''SELECT COALESCE(SUM(sm.quantity * sm.unit_cost), 0) AS cogs
+         FROM stock_movements sm
+         JOIN invoices i ON i.id = sm.ref_id
+         WHERE sm.ref_type = 'invoice' AND sm.type = 'out'
+           AND i.deleted_at IS NULL
+           AND i.doc_type = 'invoice'
+           AND i.status IN ('sent', 'partial', 'paid')
+           AND i.issue_date >= ? AND i.issue_date <= ?''',
+      [fromIso, toIso],
+    ).first;
+    final costOfGoodsMinor = (cogsRow['cogs'] as num?)?.round() ?? 0;
+
     final recRow = _db.raw.select(
       '''SELECT COALESCE(SUM(total - paid_total), 0) AS rec
          FROM invoices
@@ -312,7 +328,8 @@ class FinanceRepository {
     return DashboardSummary(
       revenueMinor: revenueMinor,
       expensesMinor: expensesMinor,
-      netProfitMinor: revenueMinor - expensesMinor,
+      netProfitMinor: revenueMinor - costOfGoodsMinor - expensesMinor,
+      costOfGoodsMinor: costOfGoodsMinor,
       receivablesMinor: receivablesMinor,
       payablesMinor: payablesMinor,
       stockValueMinor: stockValueMinor,
