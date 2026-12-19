@@ -8,7 +8,7 @@ import 'app/app.dart';
 import 'app/providers.dart';
 import 'core/config/app_config.dart';
 import 'core/security/secure_storage_service.dart';
-import 'data/local/app_database.dart';
+import 'data/local/account_databases.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,13 +27,18 @@ Future<void> main() async {
   if (!await dbFolder.exists()) {
     await dbFolder.create(recursive: true);
   }
-  final dbPath = p.join(dbFolder.path, 'prodige_finance.db');
-  final database = AppDatabase.openFile(dbPath, encryptionKey: dbKey);
+  // Une base par compte : on rouvre celle du dernier compte connecté sur l'appareil.
+  final account = await storage.getLocalAccount();
+  final databases = AccountDatabases.open(
+    directory: dbFolder.path,
+    initialAccountKey: AccountDatabases.keyForEmail(account.email),
+    encryptionKey: dbKey,
+  );
 
   runApp(
     ProviderScope(
       overrides: [
-        databaseProvider.overrideWithValue(database),
+        accountDatabasesProvider.overrideWith((ref) => databases),
         secureStorageProvider.overrideWithValue(storage),
       ],
       child: const ProdigeFinanceApp(),

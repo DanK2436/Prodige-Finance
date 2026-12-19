@@ -109,6 +109,17 @@ class AdminApiClient {
     return (res.data?['payments'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
   }
 
+  /// Appareils ayant consommé l'essai gratuit (un seul essai par appareil).
+  Future<List<Map<String, dynamic>>> getTrialDevices() async {
+    final res = await _dio.get<Map<String, dynamic>>('/trial-devices', options: _authOpts);
+    return (res.data?['devices'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+  }
+
+  /// Réautorise un essai gratuit sur cet appareil.
+  Future<void> releaseTrialDevice(String fingerprint) async {
+    await _dio.delete<void>('/trial-devices/${Uri.encodeComponent(fingerprint)}', options: _authOpts);
+  }
+
   Future<List<Map<String, dynamic>>> getAudit() async {
     final res = await _dio.get<Map<String, dynamic>>('/audit', options: _authOpts);
     return (res.data?['logs'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();

@@ -4,10 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Prodige Finance — Logiciel de gestion comptable, stocks et facturation</title>
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="icon" href="assets/brand/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png" />
+  <meta name="theme-color" content="#042C24" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-  <div class="diag-bg" aria-hidden="true"></div>
   <div class="wave-motif" aria-hidden="true"></div>
 
   <header class="site-header">
@@ -67,84 +70,91 @@
           </div>
         </div>
 
-        <div class="device-stage hero-animate-delay">
-          <div class="laptop-frame" role="img" aria-label="Aperçu du tableau de bord desktop et mobile Prodige Finance">
-            <div class="laptop-cam"></div>
-            <div class="laptop-screen">
-              <aside class="mock-sidebar">
-                <div class="mock-brand">PRODIGE <span>FINANCE</span></div>
-                <div class="mock-item active">Tableau de bord</div>
-                <div class="mock-item">Ventes</div>
-                <div class="mock-item">Achats</div>
-                <div class="mock-item">Dépenses</div>
-                <div class="mock-item">Stocks</div>
-                <div class="mock-item">Rapports</div>
-                <div class="mock-item">Paramètres</div>
-              </aside>
-              <div class="mock-main">
-                <div class="mock-top">
-                  <strong>Tableau de bord</strong>
-                  <span class="mock-date">Novembre 2026 ▾</span>
+        <figure class="product-shot hero-animate-delay" aria-label="Le tableau de bord de Prodige Finance sous Windows, et l'écran d'une facture sur l'application Android">
+          <div class="win-window">
+            <div class="win-titlebar" aria-hidden="true">
+              <svg class="win-appicon" viewBox="0 0 120 120"><rect width="120" height="120" rx="28" fill="#042C24"/><path d="M38 94V26h34c18.5 0 31 10.8 31 26.5S90.5 79 72 79H55v15H38Z" fill="#F2F5F1"/><path d="M55 64h16c9.5 0 15.5-4.6 15.5-11S80.5 41 71 41H55v23Z" fill="#042C24"/></svg>
+              <span>Prodige Finance</span>
+              <span class="win-controls"><i></i><i></i><i></i></span>
+            </div>
+            <div class="app-body">
+              <nav class="app-rail" aria-hidden="true">
+                <div class="app-rail-brand">PRODIGE <b>FINANCE</b></div>
+                <span class="is-active">Tableau de bord</span>
+                <span>Ventes</span>
+                <span>Achats</span>
+                <span>Dépenses</span>
+                <span>Stocks</span>
+                <span>Rapports</span>
+                <span>Paramètres</span>
+              </nav>
+              <div class="app-main">
+                <div class="app-head">
+                  <div>
+                    <h2>Tableau de bord</h2>
+                    <p>Boutique Lumière SARL</p>
+                  </div>
+                  <span class="app-period">Ce mois</span>
                 </div>
-                <div class="mock-kpis">
-                  <div class="mk mk-green"><span>Chiffre d'affaires ↗</span><strong>2 500 000 FC</strong></div>
-                  <div class="mk mk-dark"><span>Dépenses ↘</span><strong>1 200 000 FC</strong></div>
-                  <div class="mk mk-mint"><span>Bénéfice ↗</span><strong>1 300 000 FC</strong></div>
-                  <div class="mk mk-white"><span>Stock</span><strong>78 %</strong></div>
+                <div class="app-alerts">
+                  <span class="chip chip-warn">3 produits en stock bas</span>
+                  <span class="chip chip-info">2 factures en retard</span>
                 </div>
-                <div class="mock-charts">
-                  <div class="mock-card">
-                    <div class="mock-card-title"><span>Évolution des ventes</span><span style="color:#08852E">+24 %</span></div>
-                    <svg viewBox="0 0 220 90" class="mock-svg">
+                <div class="app-kpis">
+                  <div class="kpi kpi-sales"><span>Chiffre d’affaires</span><strong>18 742 500 FC</strong><em>+12 % vs mois dernier</em></div>
+                  <div class="kpi kpi-spend"><span>Dépenses</span><strong>6 215 000 FC</strong><em>Loyer, salaires, transport</em></div>
+                  <div class="kpi kpi-profit"><span>Bénéfice net</span><strong>12 527 500 FC</strong><em>Marge 66,8 %</em></div>
+                </div>
+                <div class="app-panels">
+                  <div class="panel">
+                    <h3>Évolution des ventes</h3>
+                    <svg viewBox="0 0 320 120" class="sales-chart" aria-hidden="true">
                       <defs>
-                        <linearGradient id="salesGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stop-color="#08852E" stop-opacity="0.34"/>
+                        <linearGradient id="salesFill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#08852E" stop-opacity="0.22"/>
                           <stop offset="100%" stop-color="#08852E" stop-opacity="0"/>
                         </linearGradient>
                       </defs>
-                      <line x1="10" y1="25" x2="210" y2="25" stroke="#DCE5DD" stroke-dasharray="3 3"/>
-                      <line x1="10" y1="55" x2="210" y2="55" stroke="#DCE5DD" stroke-dasharray="3 3"/>
-                      <path d="M10 75 L48 54 L88 60 L128 40 L168 28 L208 14 L208 85 L10 85 Z" fill="url(#salesGrad)"/>
-                      <polyline class="chart-line-anim" points="10,75 48,54 88,60 128,40 168,28 208,14" fill="none" stroke="#08852E" stroke-width="2.6" stroke-linecap="round"/>
-                      <circle cx="48" cy="54" r="3" fill="#08852E"/><circle cx="128" cy="40" r="3" fill="#08852E"/><circle cx="208" cy="14" r="3.5" fill="#046820"/>
+                      <g stroke="#DCE5DD" stroke-width="1"><line x1="0" y1="20" x2="320" y2="20"/><line x1="0" y1="55" x2="320" y2="55"/><line x1="0" y1="90" x2="320" y2="90"/></g>
+                      <path d="M0 88 L40 80 L80 84 L120 66 L160 70 L200 52 L240 46 L280 34 L320 24 L320 104 L0 104 Z" fill="url(#salesFill)"/>
+                      <polyline class="chart-line-anim" points="0,88 40,80 80,84 120,66 160,70 200,52 240,46 280,34 320,24" fill="none" stroke="#08852E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                      <circle cx="320" cy="24" r="4" fill="#046820"/>
+                      <g fill="#475A4F" font-size="9" font-family="Inter, Segoe UI, sans-serif"><text x="0" y="117">1</text><text x="76" y="117">8</text><text x="154" y="117">15</text><text x="234" y="117">22</text><text x="304" y="117">29</text></g>
                     </svg>
                   </div>
-                  <div class="mock-card">
-                    <div class="mock-card-title"><span>Répartition charges</span></div>
-                    <div class="donut-row">
-                      <svg viewBox="0 0 100 100" width="76" height="76">
-                        <circle cx="50" cy="50" r="34" fill="none" stroke="#9CDC84" stroke-width="14" stroke-dasharray="90 214"/>
-                        <circle cx="50" cy="50" r="34" fill="none" stroke="#08852E" stroke-width="14" stroke-dasharray="60 214" stroke-dashoffset="-90"/>
-                        <circle cx="50" cy="50" r="34" fill="none" stroke="#5CB84C" stroke-width="14" stroke-dasharray="40 214" stroke-dashoffset="-150"/>
-                        <circle cx="50" cy="50" r="34" fill="none" stroke="#042C24" stroke-width="14" stroke-dasharray="24 214" stroke-dashoffset="-190"/>
-                      </svg>
-                      <ul class="donut-legend">
-                        <li><i style="background:#08852E"></i>Transport</li>
-                        <li><i style="background:#5CB84C"></i>Loyer</li>
-                        <li><i style="background:#9CDC84"></i>Salaires</li>
-                        <li><i style="background:#042C24"></i>Autres</li>
-                      </ul>
-                    </div>
+                  <div class="panel">
+                    <h3>Top produits / services</h3>
+                    <ul class="top-list">
+                      <li><span>Sac de riz 25 kg<small>142 vendus</small></span><b>4 970 000 FC</b></li>
+                      <li><span>Ciment 50 kg<small>210 vendus</small></span><b>3 885 000 FC</b></li>
+                      <li><span>Huile végétale 5 L<small>96 vendus</small></span><b>2 304 000 FC</b></li>
+                      <li><span>Sucre 1 kg<small>310 vendus</small></span><b>1 085 000 FC</b></li>
+                    </ul>
                   </div>
                 </div>
               </div>
             </div>
           </div>
-          <div class="laptop-base"></div>
 
-          <div class="phone-float" aria-hidden="true">
+          <div class="phone" aria-hidden="true">
             <div class="phone-screen">
-              <div class="phone-notch"></div>
-              <div style="font-weight:800;margin-bottom:6px;color:#001C10">Prodige Mobile</div>
-              <div class="phone-kpi"><span>Bénéfice net</span><strong>1 300 000 FC</strong></div>
-              <div class="phone-mini">
-                <div style="display:flex;justify-content:space-between"><span>FAC-006</span><strong style="color:#0A7A2C">Payée</strong></div>
-                <div style="color:#475A4F;margin-top:2px">2 500 000 FC</div>
+              <div class="phone-status"><span>09:41</span><span>4G</span></div>
+              <div class="phone-head">
+                <b>FAC-2026-0148</b>
+                <span class="chip chip-ok">Payée</span>
               </div>
-              <div class="phone-pill">+ Nouvelle facture</div>
+              <p class="phone-client">Pharmacie Bon Berger</p>
+              <ul class="phone-lines">
+                <li><span>Sac de riz 25 kg × 20</span><b>700 000</b></li>
+                <li><span>Huile végétale 5 L × 15</span><b>360 000</b></li>
+                <li><span>Sucre 1 kg × 25</span><b>87 500</b></li>
+              </ul>
+              <div class="phone-total"><span>Total TTC</span><b>1 147 500 FC</b></div>
+              <div class="phone-paid">Réglée par M-Pesa</div>
+              <div class="phone-nav"><span class="is-active">Accueil</span><span>Ventes</span><span>Stock</span><span>Dépenses</span><span>Plus</span></div>
             </div>
           </div>
-        </div>
+        </figure>
       </div>
     </section>
 
@@ -280,7 +290,7 @@
             <p>Passez de zéro à une comptabilité structurée en moins de 5 minutes :</p>
             <ul class="check-list" style="color:rgba(255,255,255,0.85)">
               <li style="color:rgba(255,255,255,0.88)"><strong>1.</strong> Téléchargez le logiciel Windows ou l'APK Android et activez votre essai gratuit de 14 jours.</li>
-              <li style="color:rgba(255,255,255,0.88)"><strong>2.</strong> Renseignez votre entreprise, votre devise principale (<code>FC</code> ou <code>$</code>) et votre code PIN de verrouillage.</li>
+              <li style="color:rgba(255,255,255,0.88)"><strong>2.</strong> <span>Renseignez votre entreprise, votre devise principale (FC ou $) et votre code PIN de verrouillage.</span></li>
               <li style="color:rgba(255,255,255,0.88)"><strong>3.</strong> Créez vos premiers articles, émettez vos factures et suivez votre bénéfice en direct.</li>
             </ul>
           </article>

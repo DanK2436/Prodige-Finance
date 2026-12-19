@@ -490,6 +490,33 @@ export function createAdminRouter(store, brevoService, maishaPay = null) {
     }
   });
 
+  // ---- Essai gratuit unique par appareil ----
+  router.get('/trial-devices', async (_req, res, next) => {
+    try {
+      const devices = await store.listTrialDevices();
+      res.json({ devices });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // Réautorise un essai sur cet appareil (ex. client de bonne foi qui a changé de compte).
+  router.delete('/trial-devices/:fingerprint', async (req, res, next) => {
+    try {
+      const ok = await store.releaseTrialDevice(req.params.fingerprint);
+      if (!ok) return res.status(404).json({ error: 'Appareil introuvable' });
+      await store.appendAudit({
+        adminId: req.admin.sub,
+        action: 'release_trial_device',
+        target: req.params.fingerprint,
+        ipAddress: req.ip,
+      });
+      return res.json({ ok: true });
+    } catch (e) {
+      return next(e);
+    }
+  });
+
   router.get('/payments', async (_req, res, next) => {
     try {
       const payments = await store.listPayments();

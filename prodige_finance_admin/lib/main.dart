@@ -6,6 +6,7 @@ import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'data/admin_api_client.dart';
 import 'features/auth/admin_auth_pages.dart';
+import 'features/dashboard/admin_security_tabs.dart';
 import 'features/dashboard/admin_tabs.dart';
 
 void main() {
@@ -32,7 +33,11 @@ class _ProdigeAdminAppState extends State<ProdigeAdminApp> {
   Map<String, dynamic> _treasury = {};
   Map<String, dynamic> _settings = {};
 
+  /// Incrémenté à chaque actualisation pour recharger les onglets autonomes (essais, audit).
+  int _refreshTick = 0;
+
   Future<void> _loadAdminData() async {
+    if (mounted) setState(() => _refreshTick++);
     try {
       final results = await Future.wait([
         _api.getDashboard(),
@@ -75,8 +80,10 @@ class _ProdigeAdminAppState extends State<ProdigeAdminApp> {
               onAuthenticated: (admin) {
                 setState(() {
                   _admin = admin;
-                  // Si OTP non encore paramétré, afficher Paramètres OTP (index 6)
-                  _tabIndex = admin['otpEnabled'] == false ? 6 : 0;
+                  // Si OTP non encore paramétré, afficher les paramètres OTP
+                  _tabIndex = admin['otpEnabled'] == false
+                      ? _AdminShell.settingsIndex
+                      : 0;
                 });
                 _loadAdminData();
               },
@@ -90,13 +97,23 @@ class _ProdigeAdminAppState extends State<ProdigeAdminApp> {
                 _admin = null;
               }),
               body: switch (_tabIndex) {
-                0 => AdminDashboardTab(data: _dashboard, onRefresh: _loadAdminData),
-                1 => AdminUsersTab(users: _users, api: _api, onRefresh: _loadAdminData),
-                2 => AdminLicensesTab(licenses: _licenses, api: _api, onRefresh: _loadAdminData),
+                0 => AdminDashboardTab(
+                    data: _dashboard, onRefresh: _loadAdminData),
+                1 => AdminUsersTab(
+                    users: _users, api: _api, onRefresh: _loadAdminData),
+                2 => AdminLicensesTab(
+                    licenses: _licenses, api: _api, onRefresh: _loadAdminData),
                 3 => AdminPaymentsTab(payments: _payments),
-                4 => AdminTreasuryTab(api: _api, treasury: _treasury, onRefresh: _loadAdminData),
-                5 => AdminPlansTab(plans: _plans, api: _api, onRefresh: _loadAdminData),
-                _ => AdminSettingsTab(api: _api, settings: _settings, onRefresh: _loadAdminData),
+                4 => AdminTreasuryTab(
+                    api: _api, treasury: _treasury, onRefresh: _loadAdminData),
+                5 => AdminPlansTab(
+                    plans: _plans, api: _api, onRefresh: _loadAdminData),
+                6 => AdminTrialDevicesTab(
+                    key: ValueKey('trials-$_refreshTick'), api: _api),
+                7 => AdminAuditTab(
+                    key: ValueKey('audit-$_refreshTick'), api: _api),
+                _ => AdminSettingsTab(
+                    api: _api, settings: _settings, onRefresh: _loadAdminData),
               },
             ),
     );
@@ -125,8 +142,13 @@ class _AdminShell extends StatelessWidget {
     ('Paiements', Icons.payments_outlined),
     ('Trésorerie & Retraits', Icons.account_balance_wallet_outlined),
     ('Tarifs produits', Icons.sell_outlined),
+    ('Essais par appareil', Icons.devices_other_outlined),
+    ('Journal d\'audit', Icons.history),
     ('Paramètres OTP', Icons.security_outlined),
   ];
+
+  /// Index de l'onglet Paramètres OTP (toujours le dernier).
+  static const settingsIndex = 8;
 
   @override
   Widget build(BuildContext context) {
@@ -137,8 +159,14 @@ class _AdminShell extends StatelessWidget {
     final appBar = AppBar(
       title: Text(_items[tabIndex].$1),
       actions: [
-        IconButton(tooltip: 'Actualiser', icon: const Icon(Icons.refresh), onPressed: onRefresh),
-        IconButton(tooltip: 'Déconnexion', icon: const Icon(Icons.logout), onPressed: onLogout),
+        IconButton(
+            tooltip: 'Actualiser',
+            icon: const Icon(Icons.refresh),
+            onPressed: onRefresh),
+        IconButton(
+            tooltip: 'Déconnexion',
+            icon: const Icon(Icons.logout),
+            onPressed: onLogout),
       ],
     );
 
@@ -151,7 +179,9 @@ class _AdminShell extends StatelessWidget {
               children: [
                 const Padding(
                   padding: EdgeInsets.all(16),
-                  child: Text('Prodige Finance Admin', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  child: Text('Prodige Finance Admin',
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 ),
                 for (var i = 0; i < _items.length; i++)
                   ListTile(
@@ -175,25 +205,40 @@ class _AdminShell extends StatelessWidget {
       appBar: appBar,
       body: Row(
         children: [
-          NavigationRail(
-            extended: extended,
-            backgroundColor: AppColors.night,
-            selectedIndex: tabIndex,
-            onDestinationSelected: onSelectTab,
-            indicatorColor: AppColors.vivid,
-            indicatorShape: const StadiumBorder(),
-            selectedIconTheme: const IconThemeData(color: Colors.white),
-            unselectedIconTheme: IconThemeData(color: Colors.white.withValues(alpha: 0.75)),
-            selectedLabelTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            unselectedLabelTextStyle: TextStyle(color: Colors.white.withValues(alpha: 0.75)),
-            leading: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: SvgPicture.asset('assets/brand/logo_icon.svg', width: 36, height: 36),
+          // Barre latérale défilante : 9 onglets ne tiennent pas sur un écran peu haut.
+          LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: NavigationRail(
+                    extended: extended,
+                    backgroundColor: AppColors.night,
+                    selectedIndex: tabIndex,
+                    onDestinationSelected: onSelectTab,
+                    indicatorColor: AppColors.vivid,
+                    indicatorShape: const StadiumBorder(),
+                    selectedIconTheme: const IconThemeData(color: Colors.white),
+                    unselectedIconTheme: IconThemeData(
+                        color: Colors.white.withValues(alpha: 0.75)),
+                    selectedLabelTextStyle: const TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w600),
+                    unselectedLabelTextStyle:
+                        TextStyle(color: Colors.white.withValues(alpha: 0.75)),
+                    leading: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: SvgPicture.asset('assets/brand/logo_icon.svg',
+                          width: 36, height: 36),
+                    ),
+                    destinations: [
+                      for (final item in _items)
+                        NavigationRailDestination(
+                            icon: Icon(item.$2), label: Text(item.$1)),
+                    ],
+                  ),
+                ),
+              ),
             ),
-            destinations: [
-              for (final item in _items)
-                NavigationRailDestination(icon: Icon(item.$2), label: Text(item.$1)),
-            ],
           ),
           Expanded(child: body),
         ],

@@ -414,7 +414,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   String _sector = 'Commerce général';
   String _currency = 'CDF';
   final _taxCtrl = TextEditingController(text: '16');
-  bool _seedDemo = true;
+  // Désactivé par défaut : un nouveau compte démarre avec SES données, pas des exemples.
+  bool _seedDemo = false;
 
   @override
   void dispose() {
@@ -488,8 +489,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                 contentPadding: EdgeInsets.zero,
                 value: _seedDemo,
                 onChanged: (v) => setState(() => _seedDemo = v),
-                title: const Text('Pré-remplir avec des données d\'exemple'),
-                subtitle: const Text('Ajoute des produits, clients, factures et dépenses pour démarrer immédiatement.'),
+                title: const Text('Ajouter des données d\'exemple'),
+                subtitle: const Text('Produits, clients et factures fictifs pour découvrir le logiciel. À laisser désactivé pour une vraie entreprise.'),
               ),
             ],
             const SizedBox(height: 20),

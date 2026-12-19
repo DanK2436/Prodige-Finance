@@ -6,6 +6,7 @@ import '../core/config/app_config.dart';
 import '../core/security/license_verifier.dart';
 import '../core/security/pin_service.dart';
 import '../core/security/secure_storage_service.dart';
+import '../data/local/account_databases.dart';
 import '../data/local/app_database.dart';
 import '../data/remote/api_client.dart';
 import '../data/repositories/finance_repository.dart';
@@ -70,10 +71,10 @@ class SessionState {
 
 class SessionController extends ChangeNotifier {
   SessionController({
-    required AppDatabase db,
+    required AccountDatabases databases,
     required SecureStorageService storage,
     required BackendApiClient api,
-  })  : _db = db,
+  })  : _dbs = databases,
         _storage = storage,
         _api = api,
         _state = SessionState(
@@ -83,7 +84,9 @@ class SessionController extends ChangeNotifier {
 
   static const _kTrialStartedSetting = 'trial_started_at';
 
-  final AppDatabase _db;
+  /// Bases par compte ; [_db] est toujours celle du compte actif.
+  final AccountDatabases _dbs;
+  AppDatabase get _db => _dbs.current;
   final SecureStorageService _storage;
   final BackendApiClient _api;
 
@@ -178,6 +181,22 @@ class SessionController extends ChangeNotifier {
     );
   }
 
+  /// Rend [email] compte actif de l'appareil : sa propre base, et un nouveau PIN
+  /// si c'est un autre compte que le précédent (le PIN de l'un ne doit pas ouvrir l'autre).
+  Future<void> _adoptAccount({
+    required String name,
+    required String email,
+    required String passwordHash,
+  }) async {
+    final normalized = email.trim().toLowerCase();
+    final previous = await _storage.getLocalAccount();
+    if (previous.email != null && previous.email != normalized) {
+      await _storage.clearPinHash();
+    }
+    await _storage.saveLocalAccount(name: name, email: normalized, passwordHash: passwordHash);
+    _dbs.switchToEmail(normalized);
+  }
+
   Future<String?> register({
     required String fullName,
     required String email,
@@ -193,11 +212,7 @@ class SessionController extends ChangeNotifier {
         );
       }
       final pwHash = PinService.hashPin(password, iterations: 10000);
-      await _storage.saveLocalAccount(
-        name: fullName.trim(),
-        email: email.trim(),
-        passwordHash: pwHash,
-      );
+      await _adoptAccount(name: fullName.trim(), email: email, passwordHash: pwHash);
       _state = _state.copyWith(
         stage: AuthStage.needsPinSetup,
         userName: fullName.trim(),
@@ -221,6 +236,14 @@ class SessionController extends ChangeNotifier {
           password: password,
         );
         if (res.session == null) return 'Identifiants incorrects';
+        final meta = res.user?.userMetadata ?? const <String, dynamic>{};
+        final metaName = (meta['full_name'] as String?)?.trim();
+        await _adoptAccount(
+          name: (metaName == null || metaName.isEmpty) ? email.trim().split('@').first : metaName,
+          email: email,
+          // Permet la reconnexion hors ligne de ce compte sur cet appareil.
+          passwordHash: PinService.hashPin(password, iterations: 10000),
+        );
         await refreshLicenseOnline(res.session!.accessToken);
       } else {
         final account = await _storage.getLocalAccount();
@@ -229,15 +252,19 @@ class SessionController extends ChangeNotifier {
             !PinService.verifyPin(password, account.passwordHash!)) {
           return 'Identifiants incorrects';
         }
+        _dbs.switchToEmail(account.email);
       }
 
+      final account = await _storage.getLocalAccount();
       final pinHash = await _storage.getPinHash();
       final onboarded = _db.getSetting('onboarding_done') == 'true';
       _state = _state.copyWith(
         stage: pinHash == null
             ? AuthStage.needsPinSetup
             : (onboarded ? AuthStage.authenticated : AuthStage.needsOnboarding),
+        userName: account.name ?? 'Propriétaire',
         userEmail: email.trim().toLowerCase(),
+        license: await _loadLicense(),
       );
       notifyListeners();
       return null;
@@ -246,15 +273,11 @@ class SessionController extends ChangeNotifier {
     }
   }
 
-  /// Mode démonstration immédiat hors-ligne (pratique pour tester sur mobile/desktop).
+  /// Mode démonstration hors ligne, dans une base DÉDIÉE : les données d'exemple
+  /// n'apparaissent jamais dans un vrai compte, et le compte local (identifiants, PIN)
+  /// n'est pas modifié. Quitter la démo (déconnexion) ramène à la base du compte.
   Future<void> enterDemoMode() async {
-    final pinHash = PinService.hashPin('1234', iterations: 210000);
-    await _storage.setPinHash(pinHash);
-    await _storage.saveLocalAccount(
-      name: 'Directeur Démo',
-      email: 'demo@prodigefinance.cd',
-      passwordHash: PinService.hashPin('DemoProdige2026!', iterations: 10000),
-    );
+    _dbs.switchTo(AccountDatabases.demoKey);
     _db.seedDefaultData(
       companyName: 'Prodige Distribution SARL',
       currency: AppConfig.defaultCurrency,
@@ -263,8 +286,8 @@ class SessionController extends ChangeNotifier {
     _db.setSetting('onboarding_done', 'true');
     _state = _state.copyWith(
       stage: AuthStage.authenticated,
-      userName: 'Directeur Démo',
-      userEmail: 'demo@prodigefinance.cd',
+      userName: 'Mode démonstration',
+      userEmail: '',
       license: await _localTrial(),
     );
     notifyListeners();
@@ -350,10 +373,12 @@ class SessionController extends ChangeNotifier {
         await Supabase.instance.client.auth.signOut();
       } catch (_) {}
     }
-    if (wipeLocal) {
+    if (wipeLocal && !_dbs.isDemo) {
       await _storage.clearPinHash();
       _db.setSetting('onboarding_done', 'false');
     }
+    final account = await _storage.getLocalAccount();
+    _dbs.switchToEmail(account.email);
     _state = _state.copyWith(stage: AuthStage.unauthenticated);
     notifyListeners();
   }
@@ -415,8 +440,14 @@ class SessionController extends ChangeNotifier {
   }
 }
 
+/// Bases par compte, ouvertes au démarrage (voir main.dart).
+final accountDatabasesProvider = ChangeNotifierProvider<AccountDatabases>((ref) {
+  throw UnimplementedError('AccountDatabases must be overridden at startup');
+});
+
+/// Base du compte actif : change quand on se connecte avec un autre compte ou en démo.
 final databaseProvider = Provider<AppDatabase>((ref) {
-  throw UnimplementedError('AppDatabase must be overridden at startup');
+  return ref.watch(accountDatabasesProvider).current;
 });
 
 final secureStorageProvider = Provider<SecureStorageService>((ref) {
@@ -431,7 +462,8 @@ final repositoryProvider = Provider<FinanceRepository>((ref) {
 
 final sessionProvider = ChangeNotifierProvider<SessionController>((ref) {
   return SessionController(
-    db: ref.watch(databaseProvider),
+    // read (et non watch) : la session doit survivre à un changement de base.
+    databases: ref.read(accountDatabasesProvider),
     storage: ref.watch(secureStorageProvider),
     api: ref.watch(apiClientProvider),
   );

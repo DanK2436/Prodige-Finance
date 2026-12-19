@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Favicon Prodige Finance : version sur fond sombre, lisible dans les onglets clairs et sombres -->
+  <rect width="120" height="120" rx="28" fill="#042C24"/>
+  <path d="M38 94V26h34c18.5 0 31 10.8 31 26.5S90.5 79 72 79H55v15H38Z" fill="#F2F5F1"/>
+  <path d="M55 64h16c9.5 0 15.5-4.6 15.5-11S80.5 41 71 41H55v23Z" fill="#042C24"/>
+  <rect x="18" y="74" width="13" height="20" rx="3" fill="#5CB84C"/>
+</svg>

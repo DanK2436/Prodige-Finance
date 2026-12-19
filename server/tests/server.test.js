@@ -546,7 +546,7 @@ describe('Essai gratuit unique par appareil', () => {
     const { buildApp } = await import('../src/index.js');
     const { createStore } = await import('../src/db/store.js');
     const store = createStore({ persistLocal: false });
-    for (const userId of ['trial-user-a', 'trial-user-b']) {
+    for (const userId of ['trial-user-a', 'trial-user-b', 'trial-user-c']) {
       await store.activateOrExtendLicense({ userId, planId: 'trial_14d', durationDays: 14, status: 'trial' });
     }
     const app = buildApp({ store, maishaPay: {} });
@@ -580,6 +580,22 @@ describe('Essai gratuit unique par appareil', () => {
       });
       assert.equal(missing.status, 400);
       assert.equal((await missing.json()).code, 'DEVICE_ID_REQUIRED');
+
+      // L'admin voit l'appareil et peut réautoriser un essai.
+      const jwt = (await import('jsonwebtoken')).default;
+      const { env } = await import('../src/config/env.js');
+      const adminToken = jwt.sign({ sub: 'admin-1', isAdmin: true }, env.adminJwtSecret, { expiresIn: '5m' });
+      const adminHeaders = { Authorization: `Bearer ${adminToken}` };
+      const list = await (await fetch(`${base}/api/admin/trial-devices`, { headers: adminHeaders })).json();
+      assert.ok(list.devices.some((d) => d.device_fingerprint === 'win-0123456789abcdef0123456789abcdef' && d.user_id === 'trial-user-a'));
+      const released = await fetch(`${base}/api/admin/trial-devices/win-0123456789abcdef0123456789abcdef`, {
+        method: 'DELETE',
+        headers: adminHeaders,
+      });
+      assert.equal(released.status, 200);
+      // Un compte neuf peut de nouveau démarrer son essai sur cet appareil.
+      assert.equal((await status('trial-user-c', 'win-0123456789abcdef0123456789abcdef')).status, 200);
+      assert.equal((await fetch(`${base}/api/admin/trial-devices`)).status, 401);
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }

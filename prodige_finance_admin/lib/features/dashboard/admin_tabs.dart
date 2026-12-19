@@ -141,13 +141,22 @@ class AdminLicensesTab extends StatelessWidget {
               children: [
                 FilledButton(
                   onPressed: () async {
-                    await api.extendLicense(l['id'] as String, 30);
+                    final days = await _askExtensionDays(context, '${l['user_name']}');
+                    if (days == null) return;
+                    await api.extendLicense(l['id'] as String, days);
                     onRefresh();
                   },
-                  child: const Text('+30j'),
+                  child: const Text('Prolonger'),
                 ),
                 OutlinedButton(
                   onPressed: () async {
+                    final ok = await confirmAction(
+                      context,
+                      title: 'Révoquer la licence ?',
+                      message: 'Le client ${l['user_name']} perdra l\'accès en écriture dès la prochaine vérification de licence.',
+                      confirmLabel: 'Révoquer',
+                    );
+                    if (!ok) return;
                     await api.revokeLicense(l['id'] as String);
                     onRefresh();
                   },
@@ -160,6 +169,44 @@ class AdminLicensesTab extends StatelessWidget {
       },
     );
   }
+}
+
+/// Durée de prolongation choisie par l'admin (au lieu d'un +30 jours figé).
+Future<int?> _askExtensionDays(BuildContext context, String customer) {
+  return showDialog<int>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: Text('Prolonger la licence de $customer'),
+      children: [
+        for (final (days, label) in const [(7, '7 jours'), (30, '1 mois'), (90, '3 mois'), (180, '6 mois'), (365, '1 an')])
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, days),
+            child: Text('+ $label'),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Confirmation avant une action sensible.
+Future<bool> confirmAction(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(confirmLabel)),
+      ],
+    ),
+  );
+  return ok ?? false;
 }
 
 class AdminPaymentsTab extends StatelessWidget {

@@ -102,4 +102,23 @@ void main() {
     await client.updatePlan('pro', priceCents: 2500, active: false);
     expect(adapter.requests.last.data, {'price_cents': 2500, 'active': false});
   });
+
+  test('essais par appareil : liste et réautorisation', () async {
+    final adapter = _FakeAdapter({
+      'GET /trial-devices': {
+        'devices': [
+          {'device_fingerprint': 'win-abc', 'user_id': 'u1'},
+        ],
+      },
+      'DELETE /trial-devices/win-abc': <String, dynamic>{'ok': true},
+    });
+    final client = _client(adapter)..setToken('t');
+
+    final devices = await client.getTrialDevices();
+    expect(devices.single['device_fingerprint'], 'win-abc');
+
+    await client.releaseTrialDevice('win-abc');
+    expect(adapter.requests.last.method, 'DELETE');
+    expect(adapter.requests.last.headers['Authorization'], 'Bearer t');
+  });
 }

@@ -373,6 +373,23 @@ class LocalStore {
    * Réserve l'essai gratuit de cet appareil pour ce compte (une seule fois par appareil).
    * Renvoie allowed=false si l'appareil a déjà servi à l'essai d'un AUTRE compte.
    */
+  async listTrialDevices() {
+    const list = [...(this.state.trial_devices || [])].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    return list.map((t) => {
+      const user = this.state.profiles.find((u) => u.id === t.user_id);
+      return { ...t, user_name: user?.full_name || '', user_email: user?.email || '' };
+    });
+  }
+
+  async releaseTrialDevice(deviceFingerprint) {
+    const list = this.state.trial_devices || [];
+    const idx = list.findIndex((t) => t.device_fingerprint === deviceFingerprint);
+    if (idx === -1) return false;
+    list.splice(idx, 1);
+    this._save();
+    return true;
+  }
+
   async claimTrialDevice({ deviceFingerprint, userId, platform }) {
     if (!this.state.trial_devices) this.state.trial_devices = [];
     const existing = this.state.trial_devices.find((t) => t.device_fingerprint === deviceFingerprint);
@@ -912,6 +929,36 @@ class SupabaseStore {
       .single();
     if (error) throw error;
     return { allowed: true, device: inserted };
+  }
+
+  async listTrialDevices() {
+    const { data, error } = await this.client
+      .from('trial_devices')
+      .select('device_fingerprint, user_id, platform, created_at')
+      .order('created_at', { ascending: false })
+      .limit(500);
+    if (error) throw error;
+    const ids = [...new Set((data || []).map((t) => t.user_id))];
+    let profiles = [];
+    if (ids.length > 0) {
+      const res = await this.client.from('profiles').select('id, full_name').in('id', ids);
+      profiles = res.data || [];
+    }
+    return (data || []).map((t) => ({
+      ...t,
+      user_name: profiles.find((p) => p.id === t.user_id)?.full_name || '',
+      user_email: '',
+    }));
+  }
+
+  async releaseTrialDevice(deviceFingerprint) {
+    const { data, error } = await this.client
+      .from('trial_devices')
+      .delete()
+      .eq('device_fingerprint', deviceFingerprint)
+      .select('device_fingerprint');
+    if (error) throw error;
+    return (data || []).length > 0;
   }
 
   async claimTrialDevice({ deviceFingerprint, userId, platform }) {
