@@ -305,6 +305,31 @@ class AppDatabase {
     );
   }
 
+  /// Date de la plus ancienne donnée enregistrée (toutes tables confondues).
+  /// Sert de preuve d'usage pour l'essai : on ne peut pas garder ses données
+  /// tout en remettant l'essai à zéro.
+  DateTime? earliestRecordedActivity() {
+    const tables = [
+      'company', 'users', 'categories', 'suppliers', 'customers', 'products',
+      'stock_movements', 'invoices', 'accounts', 'payments', 'expenses',
+      'purchases', 'audit_log',
+    ];
+    DateTime? earliest;
+    for (final table in tables) {
+      try {
+        final rows = _db.select('SELECT MIN(created_at) AS m FROM $table');
+        final raw = rows.isEmpty ? null : rows.first['m'] as String?;
+        final parsed = raw == null ? null : DateTime.tryParse(raw);
+        if (parsed != null && (earliest == null || parsed.isBefore(earliest))) {
+          earliest = parsed;
+        }
+      } catch (_) {
+        // Table sans colonne created_at : ignorée.
+      }
+    }
+    return earliest;
+  }
+
   String? getSetting(String key) {
     final rows = _db.select('SELECT value FROM settings WHERE key = ?', [key]);
     if (rows.isEmpty) return null;
@@ -445,7 +470,8 @@ class AppDatabase {
       _db.execute(
         '''INSERT INTO invoices (id, number, doc_type, customer_id, issue_date, due_date, status, subtotal, discount, tax_total, total, paid_total, currency, created_at, updated_at)
            VALUES (?, ?, 'invoice', ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?)''',
-        [invId, inv.$1, inv.$2, issueStr, dueStr, inv.$4, inv.$5, inv.$5, inv.$6, currency, issueStr, issueStr],
+        // created_at = date d'insertion réelle (sert au calcul de l'essai), issue_date = date métier.
+        [invId, inv.$1, inv.$2, issueStr, dueStr, inv.$4, inv.$5, inv.$5, inv.$6, currency, nowIso, nowIso],
       );
       _db.execute(
         '''INSERT INTO invoice_items (id, invoice_id, product_id, description, quantity, unit_price, discount, tax_rate, line_total)
@@ -456,7 +482,7 @@ class AppDatabase {
         _db.execute(
           '''INSERT INTO payments (id, invoice_id, account_id, amount, method, paid_at, reference, created_at)
              VALUES (?, ?, ?, ?, 'Mobile Money', ?, ?, ?)''',
-          [_uuid.v4(), invId, mobileId, inv.$6, issueStr, 'PAY-${inv.$1}', issueStr],
+          [_uuid.v4(), invId, mobileId, inv.$6, issueStr, 'PAY-${inv.$1}', nowIso],
         );
       }
     }
@@ -473,7 +499,7 @@ class AppDatabase {
       _db.execute(
         '''INSERT INTO expenses (id, date, amount, category_id, account_id, method, note, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
-        [_uuid.v4(), d, exp.$2, exp.$3, exp.$5, exp.$6, exp.$4, d, d],
+        [_uuid.v4(), d, exp.$2, exp.$3, exp.$5, exp.$6, exp.$4, nowIso, nowIso],
       );
     }
   }

@@ -47,17 +47,54 @@ class LicenseState {
   int get daysUntilExpiration =>
       expiresAt.difference(DateTime.now().toUtc()).inDays;
 
-  factory LicenseState.localTrial({DateTime? now}) {
+  static const trialDuration = Duration(days: 14);
+
+  /// Essai local (sans licence serveur), compté depuis [startedAt] : la date de
+  /// premier usage persistée, jamais l'heure courante. Après 14 jours : expiré.
+  /// Une horloge reculée par rapport à [lastKnownUtc] bloque l'essai.
+  factory LicenseState.localTrial({
+    DateTime? now,
+    DateTime? startedAt,
+    DateTime? lastKnownUtc,
+  }) {
     final current = (now ?? DateTime.now()).toUtc();
+    final start = (startedAt ?? current).toUtc();
+    final expiresAt = start.add(trialDuration);
+
+    LicenseStatus status;
+    if (lastKnownUtc != null &&
+        current.isBefore(lastKnownUtc.toUtc().subtract(const Duration(minutes: 5)))) {
+      status = LicenseStatus.clockTampered;
+    } else if (current.isAfter(expiresAt)) {
+      status = LicenseStatus.expired;
+    } else {
+      status = LicenseStatus.trial;
+    }
+
     return LicenseState(
       planId: 'trial_14d',
       planName: 'Essai gratuit 14 jours',
-      status: LicenseStatus.trial,
-      expiresAt: current.add(const Duration(days: 14)),
+      status: status,
+      expiresAt: expiresAt,
       maxDevices: 1,
-      lastVerifiedAt: current,
-      offlineDaysRemaining: AppConfig.offlineLicenseGraceDays,
+      lastVerifiedAt: null,
+      offlineDaysRemaining: status == LicenseStatus.trial ? AppConfig.offlineLicenseGraceDays : 0,
     );
+  }
+
+  /// Date de début d'essai à retenir : la plus ancienne des traces connues.
+  /// Effacer une seule source (stockage sécurisé OU base) ne remet pas l'essai à zéro,
+  /// et des données plus anciennes que l'essai prouvent un usage antérieur.
+  static DateTime earliestTrialStart(Iterable<DateTime?> candidates, {DateTime? now}) {
+    final current = (now ?? DateTime.now()).toUtc();
+    DateTime earliest = current;
+    for (final c in candidates) {
+      if (c == null) continue;
+      final utc = c.toUtc();
+      // Une date dans le futur ne peut pas servir à prolonger l'essai.
+      if (utc.isBefore(earliest)) earliest = utc;
+    }
+    return earliest;
   }
 }
 
@@ -185,6 +222,19 @@ class LicenseEvaluator {
     return LicenseState(
       planId: 'invalid',
       planName: 'Licence non vérifiée',
+      status: LicenseStatus.expired,
+      expiresAt: current,
+      maxDevices: 1,
+      offlineDaysRemaining: 0,
+    );
+  }
+
+  /// L'essai gratuit a déjà été consommé sur cet appareil : achat requis.
+  static LicenseState trialAlreadyUsed({DateTime? now}) {
+    final current = (now ?? DateTime.now()).toUtc();
+    return LicenseState(
+      planId: 'trial_14d',
+      planName: 'Essai déjà utilisé sur cet appareil',
       status: LicenseStatus.expired,
       expiresAt: current,
       maxDevices: 1,

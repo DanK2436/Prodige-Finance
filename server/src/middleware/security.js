@@ -2,19 +2,35 @@ import jwt from 'jsonwebtoken';
 import rateLimit from 'express-rate-limit';
 import { env } from '../config/env.js';
 
-export const authRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 20,
+// Sur Netlify, l'IP réelle du client est fournie par la plateforme dans
+// x-nf-client-connection-ip (écrasé par Netlify, donc non falsifiable). Ailleurs,
+// on garde req.ip (configuré via « trust proxy »).
+const onNetlify = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME);
+
+function clientKey(req) {
+  const netlifyIp = onNetlify ? req.headers['x-nf-client-connection-ip'] : undefined;
+  return String(netlifyIp || req.ip || req.socket?.remoteAddress || 'unknown');
+}
+
+const limiterDefaults = {
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: clientKey,
+  // La clé est calculée par clientKey : inutile de valider req.ip / trust proxy.
+  validate: { ip: false, trustProxy: false, xForwardedForHeader: false },
+};
+
+export const authRateLimiter = rateLimit({
+  ...limiterDefaults,
+  windowMs: 15 * 60 * 1000,
+  max: 20,
   message: { error: 'Trop de tentatives. Réessayez dans 15 minutes.' },
 });
 
 export const apiRateLimiter = rateLimit({
+  ...limiterDefaults,
   windowMs: 60 * 1000,
   max: 180,
-  standardHeaders: true,
-  legacyHeaders: false,
 });
 
 export function validateBody(schema) {

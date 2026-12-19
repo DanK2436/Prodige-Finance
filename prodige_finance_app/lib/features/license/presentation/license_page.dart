@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -376,6 +377,16 @@ class _LicenseManagementPageState extends ConsumerState<LicenseManagementPage> {
         }
       },
       failure: (_, __) async {
+        if (!kDebugMode) {
+          // En production, une licence n'est accordée qu'après confirmation par le serveur.
+          if (mounted) {
+            showMessage(
+              context,
+              'Serveur de paiement injoignable. Vérifiez votre connexion internet puis réessayez.',
+            );
+          }
+          return;
+        }
         final confirm = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(

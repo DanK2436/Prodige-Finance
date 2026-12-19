@@ -88,6 +88,12 @@ class BackendApiClient {
         options: Options(headers: {'Authorization': 'Bearer $accessToken'}),
       );
       return Success(res.data ?? const {});
+    } on DioException catch (e) {
+      // Code métier renvoyé par le serveur (ex. TRIAL_ALREADY_USED, DEVICE_LIMIT_REACHED).
+      final data = e.response?.data;
+      final code = data is Map ? data['code'] : null;
+      if (code is String && code.isNotEmpty) return Failure(code, e);
+      return Failure('Impossible de vérifier la licence en ligne', e);
     } catch (e) {
       return Failure('Impossible de vérifier la licence en ligne', e);
     }

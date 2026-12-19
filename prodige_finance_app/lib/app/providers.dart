@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -80,6 +81,8 @@ class SessionController extends ChangeNotifier {
           license: LicenseState.localTrial(),
         );
 
+  static const _kTrialStartedSetting = 'trial_started_at';
+
   final AppDatabase _db;
   final SecureStorageService _storage;
   final BackendApiClient _api;
@@ -147,7 +150,32 @@ class SessionController extends ChangeNotifier {
         lastKnownUtc: lastKnown,
       );
     }
-    return LicenseState.localTrial();
+    return _localTrial();
+  }
+
+  /// Essai local sans licence serveur, compté depuis le PREMIER usage connu de l'appareil.
+  ///
+  /// Sources : stockage sécurisé, base locale (réglage + plus ancienne donnée enregistrée).
+  /// La plus ancienne l'emporte et elle est réécrite partout : effacer une seule source
+  /// ne remet pas l'essai à zéro. Avant, l'essai repartait de « maintenant » à chaque lancement.
+  Future<LicenseState> _localTrial() async {
+    final fromStorage = await _storage.getTrialStartedAt();
+    final fromDbSetting = DateTime.tryParse(_db.getSetting(_kTrialStartedSetting) ?? '');
+    final fromData = _db.earliestRecordedActivity();
+    final start = LicenseState.earliestTrialStart([fromStorage, fromDbSetting, fromData]);
+
+    if (fromStorage == null || !fromStorage.isAtSameMomentAs(start)) {
+      await _storage.setTrialStartedAt(start);
+    }
+    final startIso = start.toUtc().toIso8601String();
+    if (_db.getSetting(_kTrialStartedSetting) != startIso) {
+      _db.setSetting(_kTrialStartedSetting, startIso);
+    }
+
+    return LicenseState.localTrial(
+      startedAt: start,
+      lastKnownUtc: await _storage.getLastKnownUtc(),
+    );
   }
 
   Future<String?> register({
@@ -237,7 +265,7 @@ class SessionController extends ChangeNotifier {
       stage: AuthStage.authenticated,
       userName: 'Directeur Démo',
       userEmail: 'demo@prodigefinance.cd',
-      license: LicenseState.localTrial(),
+      license: await _localTrial(),
     );
     notifyListeners();
   }
@@ -354,16 +382,25 @@ class SessionController extends ChangeNotifier {
           notifyListeners();
         }
       },
-      failure: (_, __) {},
+      failure: (code, _) {
+        if (code == 'TRIAL_ALREADY_USED') {
+          // Le serveur refuse un 2e essai gratuit sur cet appareil (nouveau compte, réinstallation…).
+          _state = _state.copyWith(license: LicenseEvaluator.trialAlreadyUsed());
+          notifyListeners();
+        }
+      },
     );
   }
 
+  /// DEBUG UNIQUEMENT : simule une licence payée quand le serveur est injoignable.
+  /// Ignoré en build release (sinon il suffirait de couper le réseau pour s'activer).
   void activateLocalLicense({
     required String planId,
     required String planName,
     required int durationDays,
     required int maxDevices,
   }) {
+    if (!kDebugMode) return;
     final next = LicenseState(
       planId: planId,
       planName: planName,

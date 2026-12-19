@@ -78,7 +78,11 @@ if (downloadsGrid) {
   (async () => {
     try {
       const res = await fetch(apiUrl('/api/releases'));
-      const manifest = res.ok ? await res.json() : await (await fetch('downloads/manifest.json')).json();
+      let manifest = res.ok ? await res.json() : null;
+      // API indisponible ou sans liste de fichiers (ex. fonction Netlify) : manifest statique du site.
+      if (!manifest || !manifest.artifacts || Object.keys(manifest.artifacts).length === 0) {
+        manifest = await (await fetch('downloads/manifest.json')).json();
+      }
       const meta = document.getElementById('releaseMeta');
       if (meta) {
         meta.textContent = `Version ${manifest.version} · Dernière publication : ${new Date(manifest.generatedAt).toLocaleString('fr-FR')}`;

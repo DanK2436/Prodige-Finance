@@ -540,3 +540,48 @@ describe('Jetons de licence RS256', () => {
     }
   });
 });
+
+describe('Essai gratuit unique par appareil', () => {
+  it('refuse un 2e essai sur le même appareil avec un autre compte, et exige un identifiant d\'appareil', async () => {
+    const { buildApp } = await import('../src/index.js');
+    const { createStore } = await import('../src/db/store.js');
+    const store = createStore({ persistLocal: false });
+    for (const userId of ['trial-user-a', 'trial-user-b']) {
+      await store.activateOrExtendLicense({ userId, planId: 'trial_14d', durationDays: 14, status: 'trial' });
+    }
+    const app = buildApp({ store, maishaPay: {} });
+    const server = await new Promise((resolve) => {
+      const srv = app.listen(0, () => resolve(srv));
+    });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const status = (user, deviceId) =>
+      fetch(`${base}/api/license/status?deviceId=${encodeURIComponent(deviceId)}&platform=test`, {
+        headers: { Authorization: `Bearer demo-user:${user}` },
+      });
+    try {
+      const first = await status('trial-user-a', 'win-0123456789abcdef0123456789abcdef');
+      assert.equal(first.status, 200);
+      assert.equal((await first.json()).license.status, 'trial');
+
+      // Même compte, même appareil : toujours autorisé.
+      assert.equal((await status('trial-user-a', 'win-0123456789abcdef0123456789abcdef')).status, 200);
+
+      // Nouveau compte sur le même appareil : refusé.
+      const second = await status('trial-user-b', 'win-0123456789abcdef0123456789abcdef');
+      assert.equal(second.status, 403);
+      assert.equal((await second.json()).code, 'TRIAL_ALREADY_USED');
+
+      // Le même nouveau compte sur un autre appareil : autorisé.
+      assert.equal((await status('trial-user-b', 'android-fedcba9876543210')).status, 200);
+
+      // Sans identifiant d'appareil : refusé.
+      const missing = await fetch(`${base}/api/license/status`, {
+        headers: { Authorization: 'Bearer demo-user:trial-user-a' },
+      });
+      assert.equal(missing.status, 400);
+      assert.equal((await missing.json()).code, 'DEVICE_ID_REQUIRED');
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});

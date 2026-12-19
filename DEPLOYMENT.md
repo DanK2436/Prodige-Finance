@@ -10,13 +10,42 @@ Ce document complète le **Lot 8** du plan de livraison (`Lot1_Documentation/lot
 2. Exécuter dans l'éditeur SQL :
    - [`supabase/001_schema_and_rls.sql`](./supabase/001_schema_and_rls.sql)
    - [`supabase/002_seed_plans.sql`](./supabase/002_seed_plans.sql)
+   - [`supabase/003_treasury_withdrawals.sql`](./supabase/003_treasury_withdrawals.sql)
+   - [`supabase/004_trial_devices.sql`](./supabase/004_trial_devices.sql) — essai gratuit unique par appareil (**obligatoire** : sans cette table, la vérification de licence échoue pour les comptes en essai)
 3. Vérifier dans **Authentication → Policies** que RLS est actif sur toutes les tables (`profiles`, `plans`, `licenses`, `devices`, `payments`, `admin_users`, `admin_audit`, `backups`).
 4. Créer le bucket Storage **privé** `backups` avec règle : `bucket_id = 'backups' AND (storage.foldername(name))[1] = auth.uid()::text`.
 5. Créer le premier super-administrateur dans `auth.users`, puis l'insérer dans `public.admin_users`.
 
 ---
 
-## 2. Déploiement du serveur Node.js (`server/`) + Site vitrine (`website/`)
+## 2. Hébergement Netlify (site + API) — configuration actuelle
+
+- **Site** : https://prodigefinance.netlify.app/website/ (seul le dossier `website/` est publié)
+- **API** : https://prodigefinance.netlify.app/api/… (Netlify Function `server/netlify/functions/api.mjs`, qui exécute l'app Express)
+- Tout est décrit dans [`netlify.toml`](./netlify.toml) ; Netlify redéploie à chaque push sur `main`.
+
+**Variables d'environnement à définir dans Netlify** (Site configuration → Environment variables, portée *Functions*). Les variables de `netlify.toml` ne sont pas transmises aux fonctions.
+
+| Variable | Valeur |
+|---|---|
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY` | Projet Supabase (obligatoire : pas de stockage local sur Netlify) |
+| `LICENSE_JWT_PRIVATE_KEY` | Ligne correspondante de `packaging/keystore/CREDENTIALS.txt` |
+| `LICENSE_JWT_SECRET`, `ADMIN_JWT_SECRET` | Deux secrets aléatoires distincts ≥ 32 octets |
+| `DEFAULT_ADMIN_PASSWORD` | ≥ 12 caractères |
+| `MAISHAPAY_PUBLIC_KEY`, `MAISHAPAY_SECRET_KEY`, `MAISHAPAY_WEBHOOK_SECRET` | Compte MaishaPay ; `MAISHAPAY_SANDBOX=false` en réel |
+| `BREVO_API_KEY` | E-mails (OTP admin, reçus) |
+| `PUBLIC_BASE_URL` | `https://prodigefinance.netlify.app` |
+| `CORS_ORIGIN` | `https://prodigefinance.netlify.app` (ajouter `,https://dank2436.github.io` si le site GitHub Pages est conservé) |
+
+`NODE_ENV` vaut `production` par défaut dans la fonction. Tant qu'une variable obligatoire manque, l'API répond **503** et la liste des manques apparaît dans les logs de la fonction (Netlify → Logs → Functions → `api`).
+
+Webhook MaishaPay à déclarer : `https://prodigefinance.netlify.app/api/webhooks/maishapay`.
+
+> La clé `LICENSE_JWT_PRIVATE_KEY` (≈ 2,3 Ko en base64) compte dans la limite de 4 Ko de variables d'environnement des fonctions AWS Lambda utilisées par Netlify. Évitez d'ajouter des variables inutiles.
+
+---
+
+## 2 bis. Alternative : serveur Node.js classique (`server/` + `website/`)
 
 > La console d'administration est l'application Flutter `prodige_finance_admin/` (Windows et Android) ; il n'y a pas d'interface admin web.
 

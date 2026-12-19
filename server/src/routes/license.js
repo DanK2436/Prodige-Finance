@@ -22,7 +22,12 @@ export function createLicenseRouter(store) {
 
   router.get('/status', requireUserAuth(store), async (req, res, next) => {
     try {
-      const deviceId = String(req.query.deviceId || 'default-device');
+      // Identifiant d'appareil obligatoire : sans lui, l'essai unique par appareil
+      // et la limite d'appareils seraient contournables.
+      const deviceId = String(req.query.deviceId || '').trim();
+      if (deviceId.length < 8 || deviceId.length > 128) {
+        return res.status(400).json({ error: 'Identifiant d\'appareil requis', code: 'DEVICE_ID_REQUIRED' });
+      }
       const platform = String(req.query.platform || 'unknown');
       const profile = await store.getProfile(req.user.id);
 
@@ -33,6 +38,17 @@ export function createLicenseRouter(store) {
       const license = await store.getLatestLicenseForUser(req.user.id);
       if (!license) {
         return res.status(404).json({ error: 'Aucune licence trouvée' });
+      }
+
+      // Essai gratuit : une seule fois par appareil, tous comptes confondus.
+      if (license.status === 'trial') {
+        const claim = await store.claimTrialDevice({ deviceFingerprint: deviceId, userId: req.user.id, platform });
+        if (!claim.allowed) {
+          return res.status(403).json({
+            error: 'L\'essai gratuit a déjà été utilisé sur cet appareil. Choisissez une offre pour continuer.',
+            code: 'TRIAL_ALREADY_USED',
+          });
+        }
       }
 
       const plan = await store.getPlan(license.plan_id);

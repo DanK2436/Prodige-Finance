@@ -5,7 +5,15 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { validateBody } from '../middleware/security.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// Répertoire du module ; repli sur le dossier courant si le code est empaqueté
+// (ex. Netlify Functions) et que import.meta.url n'est pas un chemin de fichier.
+const __dirname = (() => {
+  try {
+    return path.dirname(fileURLToPath(import.meta.url));
+  } catch {
+    return process.cwd();
+  }
+})();
 const DOWNLOADS_DIR = path.resolve(__dirname, '../../../website/downloads');
 const MANIFEST_FILE = path.join(DOWNLOADS_DIR, 'manifest.json');
 

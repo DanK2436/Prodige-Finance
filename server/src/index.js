@@ -15,7 +15,15 @@ import { createPublicRouter } from './routes/public.js';
 import { BrevoService } from './services/brevoService.js';
 import { MaishaPayService } from './services/maishapayService.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// Répertoire du module ; repli sur le dossier courant si le code est empaqueté
+// (ex. Netlify Functions) et que import.meta.url n'est pas un chemin de fichier.
+const __dirname = (() => {
+  try {
+    return path.dirname(fileURLToPath(import.meta.url));
+  } catch {
+    return process.cwd();
+  }
+})();
 
 export function buildApp({
   store = createStore(),
@@ -84,7 +92,15 @@ export function buildApp({
   return app;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function isDirectRun() {
+  try {
+    return Boolean(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+  } catch {
+    return false;
+  }
+}
+
+if (isDirectRun()) {
   try {
     assertProductionConfig();
   } catch (err) {

@@ -83,12 +83,14 @@ const detectedLive = maishapayPublicKey.startsWith('MP-LIVEPK-') && maishapaySec
 export const env = {
   port: Number(process.env.PORT || 4000),
   nodeEnv: process.env.NODE_ENV || 'development',
-  corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:4000',
+  // Sur Netlify, URL (adresse du site) sert de valeur par défaut.
+  corsOrigin: process.env.CORS_ORIGIN || process.env.URL || 'http://localhost:4000',
   /** Liste des origines autorisées (CORS_ORIGIN accepte plusieurs valeurs séparées par des virgules). */
   get corsOrigins() {
     return this.corsOrigin.split(',').map((o) => o.trim()).filter(Boolean);
   },
-  publicBaseUrl: process.env.PUBLIC_BASE_URL || `http://localhost:${process.env.PORT || 4000}`,
+  publicBaseUrl:
+    process.env.PUBLIC_BASE_URL || process.env.URL || `http://localhost:${process.env.PORT || 4000}`,
   /** Origine du site vitrine s'il est hébergé ailleurs que l'API (ex. GitHub Pages). Vide = même origine. */
   publicSiteUrl: String(process.env.PUBLIC_SITE_URL || '').replace(/\/+$/, ''),
 

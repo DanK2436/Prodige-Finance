@@ -1,0 +1,31 @@
+# Déploiement Netlify : site vitrine + API (Netlify Functions)
+#   Site : https://prodigefinance.netlify.app/website/
+#   API  : https://prodigefinance.netlify.app/api/...
+#
+# Seul le dossier website/ est publié (avant, toute la racine du dépôt était en ligne :
+# code serveur, SQL, documentation…). L'adresse /website/ reste valable grâce à la
+# réécriture ci-dessous.
+#
+# Variables d'environnement du serveur : à définir dans Netlify
+# (Site configuration > Environment variables), voir DEPLOYMENT.md.
+
+[build]
+  publish = "website"
+  command = "npm ci --prefix server --omit=dev"
+  functions = "server/netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+# API Express
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
+
+# Ancienne adresse du site (racine du dépôt publiée) : /website/... sert les mêmes fichiers.
+[[redirects]]
+  from = "/website/*"
+  to = "/:splat"
+  status = 200

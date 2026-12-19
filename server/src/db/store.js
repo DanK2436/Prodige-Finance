@@ -190,6 +190,7 @@ function createInitialLocalState() {
     },
     admin_otp_codes: [],
     admin_withdrawals: [],
+    trial_devices: [],
     admin_audit: [
       {
         id: 1,
@@ -216,6 +217,7 @@ class LocalStore {
         if (!parsed.admin_config) parsed.admin_config = createInitialLocalState().admin_config;
         if (!parsed.admin_otp_codes) parsed.admin_otp_codes = [];
         if (!parsed.admin_withdrawals) parsed.admin_withdrawals = [];
+        if (!parsed.trial_devices) parsed.trial_devices = [];
         if (!parsed.analytics_events) parsed.analytics_events = [];
         return parsed;
       } catch (err) {
@@ -365,6 +367,24 @@ class LocalStore {
     this.state.devices.push(device);
     this._save();
     return { allowed: true, device };
+  }
+
+  /**
+   * Réserve l'essai gratuit de cet appareil pour ce compte (une seule fois par appareil).
+   * Renvoie allowed=false si l'appareil a déjà servi à l'essai d'un AUTRE compte.
+   */
+  async claimTrialDevice({ deviceFingerprint, userId, platform }) {
+    if (!this.state.trial_devices) this.state.trial_devices = [];
+    const existing = this.state.trial_devices.find((t) => t.device_fingerprint === deviceFingerprint);
+    if (existing) return { allowed: existing.user_id === userId, ownerUserId: existing.user_id };
+    this.state.trial_devices.push({
+      device_fingerprint: deviceFingerprint,
+      user_id: userId,
+      platform: platform || 'unknown',
+      created_at: new Date().toISOString(),
+    });
+    this._save();
+    return { allowed: true, ownerUserId: userId };
   }
 
   async releaseDevice(deviceId) {
@@ -894,6 +914,24 @@ class SupabaseStore {
     return { allowed: true, device: inserted };
   }
 
+  async claimTrialDevice({ deviceFingerprint, userId, platform }) {
+    // Insertion idempotente : en cas de course entre deux requêtes, la 1re l'emporte.
+    const { error: insertError } = await this.client
+      .from('trial_devices')
+      .upsert(
+        { device_fingerprint: deviceFingerprint, user_id: userId, platform: platform || 'unknown' },
+        { onConflict: 'device_fingerprint', ignoreDuplicates: true },
+      );
+    if (insertError) throw insertError;
+    const { data, error } = await this.client
+      .from('trial_devices')
+      .select('user_id')
+      .eq('device_fingerprint', deviceFingerprint)
+      .single();
+    if (error) throw error;
+    return { allowed: data.user_id === userId, ownerUserId: data.user_id };
+  }
+
   async releaseDevice(deviceId) {
     const { error } = await this.client.from('devices').delete().eq('id', deviceId);
     return !error;
@@ -1189,7 +1227,10 @@ class SupabaseStore {
   }
 }
 
-export function createStore({ persistLocal = true } = {}) {
+// Netlify Functions / Lambda : système de fichiers en lecture seule, pas de persistance locale.
+const SERVERLESS = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME);
+
+export function createStore({ persistLocal = !SERVERLESS } = {}) {
   if (env.hasSupabase) {
     return new SupabaseStore(env.supabaseUrl, env.supabaseServiceKey);
   }
