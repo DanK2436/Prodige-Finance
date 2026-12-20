@@ -69,7 +69,8 @@ export class MaishaPayService {
     const converted = convertPlanPriceFromCdf(plan.price_cents, targetCurrency);
 
     const profile = await this.store.getProfile(userId);
-    const reference = `MP-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    // 6 octets aléatoires (29 caractères au total) : la référence sert aussi à consulter publiquement le statut du paiement.
+    const reference = `MP-${Date.now()}-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
     const payment = await this.store.createPayment({
       userId,
       planId: plan.id,
