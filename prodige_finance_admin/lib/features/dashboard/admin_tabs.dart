@@ -6,6 +6,39 @@ import 'admin_security_tabs.dart' show AdminPasswordCard, adminErrorMessage;
 
 String fmtCdf(num value) => '${NumberFormat.decimalPattern('fr_FR').format(value)} FC';
 
+/// Devises sans décimales (montant stocké = montant affiché) ; les autres sont en centimes.
+const _zeroDecimalCurrencies = {'CDF', 'XAF', 'XOF'};
+
+/// Montant lisible à partir de son unité de stockage (centimes, sauf CDF/FCFA).
+String fmtMoney(num minor, String? currency) {
+  final cur = (currency ?? 'CDF').toUpperCase();
+  if (_zeroDecimalCurrencies.contains(cur)) {
+    final symbol = cur == 'CDF' ? 'FC' : 'FCFA';
+    return '${NumberFormat.decimalPattern('fr_FR').format(minor)} $symbol';
+  }
+  final symbol = switch (cur) { 'USD' => r'$', 'EUR' => '€', _ => cur };
+  return NumberFormat.currency(locale: 'fr_FR', symbol: symbol, decimalDigits: 2).format(minor / 100);
+}
+
+/// Montant saisi (unités usuelles, virgule acceptée) converti en unité de stockage.
+int? parseMoneyInput(String text, String currency) {
+  final value = double.tryParse(text.trim().replaceAll(' ', '').replaceAll(',', '.'));
+  if (value == null || value <= 0) return null;
+  return _zeroDecimalCurrencies.contains(currency.toUpperCase()) ? value.round() : (value * 100).round();
+}
+
+String _withdrawalStatusLabel(Object? status) => switch ('${status ?? ''}') {
+      'completed' => 'Effectué',
+      'pending' => 'En cours',
+      'failed' => 'Échoué',
+      final other => other.isEmpty ? 'Statut inconnu' : other,
+    };
+
+String _shortDate(Object? raw) {
+  final dt = DateTime.tryParse('${raw ?? ''}');
+  return dt == null ? '—' : DateFormat('dd/MM/yyyy HH:mm').format(dt.toLocal());
+}
+
 class AdminDashboardTab extends StatelessWidget {
   const AdminDashboardTab({super.key, required this.data, required this.onRefresh});
   final Map<String, dynamic> data;
@@ -228,7 +261,10 @@ class AdminPaymentsTab extends StatelessWidget {
           child: ListTile(
             title: Text('${p['provider_reference']} · ${p['user_name']}'),
             subtitle: Text('${p['plan_name']} · Statut : ${p['status']} · Brevo : ${p['email_sent_at'] != null ? 'Envoyé' : '—'}'),
-            trailing: Text(fmtCdf((p['amount_cents'] as num?) ?? 0), style: const TextStyle(fontWeight: FontWeight.w800)),
+            trailing: Text(
+              fmtMoney((p['amount_cents'] as num?) ?? 0, p['currency'] as String?),
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
           ),
         );
       },
@@ -283,7 +319,7 @@ class _AdminTreasuryTabState extends State<AdminTreasuryTab> {
 
   Future<String?> _confirmWithdrawal(int amount) {
     final ctrl = TextEditingController();
-    final amountText = '${NumberFormat.decimalPattern('fr_FR').format(amount)} $_currency';
+    final amountText = fmtMoney(amount, _currency);
     return showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -319,7 +355,8 @@ class _AdminTreasuryTabState extends State<AdminTreasuryTab> {
   }
 
   Future<void> _submitWithdrawal() async {
-    final rawAmount = int.tryParse(_amountCtrl.text.trim()) ?? 0;
+    // Saisie en unités usuelles (ex. 50 pour 50 $) convertie en unité de stockage (centimes hors CDF).
+    final rawAmount = parseMoneyInput(_amountCtrl.text, _currency) ?? 0;
     if (rawAmount <= 0 || _destCtrl.text.trim().length < 4) {
       setState(() {
         _isError = true;
@@ -382,19 +419,19 @@ class _AdminTreasuryTabState extends State<AdminTreasuryTab> {
           children: [
             _AdminKpi(
               label: 'Solde disponible ($_currency)',
-              value: '${activeBucket['availableCents'] ?? 0} $_currency',
+              value: fmtMoney((activeBucket['availableCents'] as num?) ?? 0, _currency),
               bg: AppColors.vivid,
               fg: Colors.white,
             ),
             _AdminKpi(
               label: 'Total encaissé ($_currency)',
-              value: '${activeBucket['collectedCents'] ?? 0} $_currency',
+              value: fmtMoney((activeBucket['collectedCents'] as num?) ?? 0, _currency),
               bg: AppColors.night,
               fg: Colors.white,
             ),
             _AdminKpi(
               label: 'Total retiré ($_currency)',
-              value: '${activeBucket['withdrawnCents'] ?? 0} $_currency',
+              value: fmtMoney((activeBucket['withdrawnCents'] as num?) ?? 0, _currency),
               bg: AppColors.mint,
               fg: AppColors.ink,
             ),
@@ -444,7 +481,7 @@ class _AdminTreasuryTabState extends State<AdminTreasuryTab> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _amountCtrl,
-                  keyboardType: TextInputType.number,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(labelText: 'Montant à retirer ($_currency)'),
                 ),
                 const SizedBox(height: 14),
@@ -481,10 +518,13 @@ class _AdminTreasuryTabState extends State<AdminTreasuryTab> {
                 side: BorderSide(color: Theme.of(context).colorScheme.outline),
               ),
               child: ListTile(
-                title: Text('${w['provider_reference']} · ${w['provider']}'),
-                subtitle: Text('${w['destination']} · Statut : ${w['status']}'),
+                title: Text('${w['provider']} → ${w['destination']}'),
+                subtitle: Text(
+                  '${_withdrawalStatusLabel(w['status'])} · ${_shortDate(w['created_at'])}'
+                  '${w['provider_reference'] != null ? ' · Réf. ${w['provider_reference']}' : ''}',
+                ),
                 trailing: Text(
-                  '${w['amount_cents']} ${w['currency']}',
+                  fmtMoney((w['amount_cents'] as num?) ?? 0, w['currency'] as String?),
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
