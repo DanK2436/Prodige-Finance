@@ -365,6 +365,12 @@ jobs:
   deploy-github-pages:
     needs: publish-to-website-downloads
     runs-on: ubuntu-latest
+    # Copie de secours du site (le site principal est sur Netlify) : un incident GitHub Pages
+    # ne doit pas marquer tout le build en échec. Un seul déploiement à la fois.
+    continue-on-error: true
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
